@@ -1,0 +1,18 @@
+node_modules/
+runtime/
+logs/
+dist/
+/RAW/
+/PROCESSED/
+/EXPORTS/
+/projects/
+/projects-inbox.json
+/models/*
+!/models/README.md
+# made by setup
+/assets/sound-effects/**/*.wav
+/assets/music/**/*
+/assets/broll/**/*
+!/assets/**/README.md
+.env*
+*.part

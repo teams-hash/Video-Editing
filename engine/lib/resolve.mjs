@@ -1,0 +1,179 @@
+// Shared by the FFmpeg renderer (Node) and the visual panel (browser). No imports, no I/O.
+// Turns a project (source ranges + anchored items) into exact timeline positions, in whole frames.
+
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const EPS = 1e-6;
+
+export function layoutClips(project) {
+  const { fps } = project.canvas;
+  let f = 0;
+  return project.clips.map((c, index) => {
+    const speed = c.speed || 1;
+    const frames = Math.max(1, Math.round(((c.out - c.in) / speed) * fps));
+    const r = { ...c, speed, index, f0: f, f1: f + frames, start: f / fps, end: (f + frames) / fps };
+    f += frames;
+    return r;
+  });
+}
+
+// Source moment -> timeline second. If that moment was cut, snap to the next kept moment of the same source.
+export function anchorToTime(clips, anchor) {
+  if (anchor.abs != null) return { t: anchor.abs, displaced: false };
+  let next = null, last = null;
+  for (const c of clips) {
+    if (c.src !== anchor.src) continue;
+    if (anchor.t >= c.in - EPS && anchor.t < c.out - EPS) return { t: c.start + (anchor.t - c.in) / c.speed, displaced: false };
+    if (c.in > anchor.t && (!next || c.in < next.in)) next = c;
+    if (c.out <= anchor.t + EPS && (!last || c.out > last.out)) last = c;
+  }
+  if (next) return { t: next.start, displaced: true };
+  if (last) return { t: last.end, displaced: true };
+  return null;
+}
+
+export function timeToAnchor(clips, t) {
+  const c = clips.find((k) => t >= k.start - EPS && t < k.end - EPS) || clips[clips.length - 1];
+  if (!c) return { abs: t };
+  return { src: c.src, t: +(c.in + clamp(t - c.start, 0, c.end - c.start) * c.speed).toFixed(4) };
+}
+
+// Which rectangle of the source fills the canvas (cover fit) at a zoom, centred on a focus point (0..1).
+export function viewRect(srcW, srcH, W, H, zoom = 1, fx = 0.5, fy = 0.5) {
+  const s = Math.max(W / srcW, H / srcH) * zoom;
+  const w = W / s, h = H / s;
+  return { x: clamp(fx * srcW - w / 2, 0, srcW - w), y: clamp(fy * srcH - h / 2, 0, srcH - h), w, h, scale: s };
+}
+
+export function clipZoomAt(clip, t) {
+  const z = clip.zoom || {};
+  const a = z.from ?? 1, b = z.to ?? a;
+  const d = clip.end - clip.start;
+  return a === b || d <= 0 ? a : a + (b - a) * clamp((t - clip.start) / d, 0, 1);
+}
+
+const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
+
+export function timelineWords(clips, transcripts) {
+  const out = [];
+  for (const c of clips) {
+    if (c.mute) continue;
+    for (const w of transcripts[c.src] || []) {
+      const mid = (w.s + w.e) / 2;
+      if (mid < c.in || mid >= c.out) continue;
+      out.push({
+        src: c.src, i: w.i, clip: c.id, text: w.w,
+        t0: c.start + (Math.max(w.s, c.in) - c.in) / c.speed,
+        t1: c.start + (Math.min(w.e, c.out) - c.in) / c.speed,
+      });
+    }
+  }
+  return out;
+}
+
+export function textWidth(font, text, size) {
+  if (!font) return text.length * size * 0.55;
+  let u = 0;
+  for (const ch of text) u += font.adv[ch] ?? font.adv["n"] ?? font.upm * 0.55;
+  return (u / font.upm) * size;
+}
+
+export function captionGroups(project, words, fonts, hideWindows = [], splits = []) {
+  const cap = project.captions;
+  if (!cap?.enabled) return [];
+  const st = cap.style, { w: W, fps } = project.canvas;
+  const hidden = (w) => (cap.hide || []).some((h) => h.src === w.src && w.i >= h.from && w.i <= h.to);
+  const shown = [];
+  for (const w of words) {
+    if (hidden(w)) continue;
+    let text = cap.fixes?.[`${w.src}:${w.i}`] ?? w.text;
+    if (text === "") continue;
+    if (st.stripPunct) text = text.replace(/[.,;:]+$/u, "");
+    if (st.uppercase) text = text.toUpperCase();
+    shown.push({ ...w, raw: w.text, text, emph: (cap.emphasis || []).includes(`${w.src}:${w.i}`) });
+  }
+  const groups = [];
+  let g = null;
+  const chars = (x) => x.words.reduce((n, w) => n + w.text.length + 1, 0);
+  for (const w of shown) {
+    const prev = g && g.words[g.words.length - 1];
+    if (!g || g.words.length >= st.maxWords || chars(g) + w.text.length > st.maxChars || w.t0 - prev.t1 > 0.6 || /[.!?]$/.test(prev.raw))
+      groups.push((g = { words: [] }));
+    g.words.push(w);
+  }
+  // A lone very short word flashes; fold it back into the previous group of the same sentence.
+  for (let k = groups.length - 1; k > 0; k--) {
+    const a = groups[k - 1], b = groups[k];
+    const last = a.words[a.words.length - 1];
+    if (b.words.length === 1 && b.words[0].t1 - b.words[0].t0 < 0.3 && !/[.!?]$/.test(last.raw) && b.words[0].t0 - last.t1 < 0.3) {
+      a.words.push(b.words[0]); groups.splice(k, 1);
+    }
+  }
+  const q = (t) => Math.round(t * fps) / fps;
+  const maxW = W * (st.maxWidth || 0.82);
+  const font = fonts?.[st.font];
+  return groups.map((x, k) => {
+    const nextStart = groups[k + 1]?.words[0].t0 ?? Infinity;
+    const lastW = x.words[x.words.length - 1];
+    let start = q(x.words[0].t0), end = q(Math.min(nextStart, lastW.t1 + 0.35));
+    if (end <= start) end = start + 1 / fps;
+    for (const [a, b] of hideWindows) {
+      if (start >= a && end <= b) return null;
+      if (start < a && end > a) end = q(a);
+      else if (start < b && end > b) start = q(b);
+    }
+    // Explicit line breaks, measured with the real font, so preview and export wrap identically.
+    const lines = [[]];
+    let width = 0;
+    const space = textWidth(font, " ", st.size);
+    for (const w of x.words) {
+      const ww = textWidth(font, w.text, st.size);
+      if (width && width + space + ww > maxW) { lines.push([]); width = 0; }
+      lines[lines.length - 1].push(w); width += (width ? space : 0) + ww;
+    }
+    // In split screen the caption sits on the seam, off the speaker's face.
+    const y = splits.some(([a, b]) => Math.min(b, end) - Math.max(a, start) > (end - start) / 2) ? 0.5 : st.y;
+    let n = 0;
+    lines.forEach((l) => l.forEach((w) => { w.n = n++; }));
+    return { id: `cap-${x.words[0].src}-${x.words[0].i}-${x.words[0].clip}`, start, end, lines, words: x.words, y };
+  }).filter((x) => x && x.end > x.start);
+}
+
+export function resolveTimeline(project, transcripts = {}, fonts = {}) {
+  const { fps, w, h } = project.canvas;
+  const clips = layoutClips(project);
+  const frames = clips.length ? clips[clips.length - 1].f1 : 0;
+  const duration = frames / fps;
+  const q = (t) => Math.round(t * fps) / fps;
+  const warnings = [];
+  const place = (list, kind, needDur) => (list || []).flatMap((it) => {
+    const a = anchorToTime(clips, it.anchor);
+    if (!a || !clips.length) { warnings.push(`${kind} ${it.id} is anchored to footage that is no longer in the edit`); return []; }
+    if (a.displaced) warnings.push(`${kind} ${it.id} was anchored to a moment that has been cut; it moved to the next kept moment`);
+    const start = q(Math.max(0, a.t + (it.offset || 0)));
+    const end = needDur ? Math.min(duration, q(start + it.dur)) : start;
+    if (start >= duration || (needDur && end <= start)) return [];
+    return [{ ...it, start, end, displaced: a.displaced }];
+  });
+  const broll = place(project.broll, "b-roll", true).sort((a, b) => a.start - b.start);
+  const graphics = place(project.graphics, "graphic", true).sort((a, b) => a.start - b.start);
+  const sfx = place(project.audio?.sfx, "sfx", false).sort((a, b) => a.start - b.start);
+  const music = (project.audio?.music || []).map((m) => ({ ...m, start: m.start || 0, end: Math.min(duration, m.dur ? (m.start || 0) + m.dur : duration) }))
+    .filter((m) => m.end > m.start);
+  const words = timelineWords(clips, transcripts);
+  const captions = captionGroups(project, words, fonts, graphics.filter((g) => g.hideCaptions).map((g) => [g.start, g.end]), broll.filter((b) => b.mode === "split").map((b) => [b.start, b.end]));
+  return { canvas: { w, h, fps }, frames, duration, clips, broll, graphics, sfx, music, words, captions, warnings };
+}
+
+export const matchWord = norm;
+
+// Where a b-roll item sits on the canvas, in pixels.
+export function brollRect(b, src, W, H) {
+  if (b.mode === "split") return { x: 0, y: 0, w: W, h: 2 * Math.round(H / 4) };
+  if (b.mode === "pip") {
+    const w = 2 * Math.round((W * (W > H ? 0.3 : 0.46)) / 2), h = 2 * Math.round((w * src.h) / src.w / 2);
+    return { x: Math.round(clamp((b.x ?? 0.74) * W - w / 2, W * 0.04, W * 0.96 - w)), y: Math.round(clamp((b.y ?? 0.22) * H - h / 2, H * 0.04, H * 0.96 - h)), w, h };
+  }
+  return { x: 0, y: 0, w: W, h: H };
+}
+// In split mode the speaker moves to the lower half: which canvas row ends up in its middle.
+export const splitSpeakerY = (focusY, H) => clamp(focusY * H, H / 4, (H * 3) / 4);

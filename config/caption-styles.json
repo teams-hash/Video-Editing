@@ -1,0 +1,6 @@
+{
+  "bold-pop": { "font": "Anton", "size": 92, "y": 0.72, "color": "#FFFFFF", "active": "#35EC02", "emphasis": "#FFE100", "outline": 6, "outlineColor": "#000000", "shadow": 3, "uppercase": true, "stripPunct": true, "maxWords": 4, "maxChars": 22, "maxWidth": 0.82, "dim": 0, "pop": true },
+  "clean": { "font": "Poppins SemiBold", "size": 58, "y": 0.76, "color": "#FFFFFF", "active": "#FFFFFF", "emphasis": "#FFE100", "outline": 3, "outlineColor": "#000000", "shadow": 2, "uppercase": false, "stripPunct": false, "maxWords": 7, "maxChars": 34, "maxWidth": 0.8, "dim": 0, "pop": false },
+  "follow": { "font": "Poppins ExtraBold", "size": 64, "y": 0.74, "color": "#FFFFFF", "active": "#FFFFFF", "emphasis": "#35EC02", "outline": 4, "outlineColor": "#000000", "shadow": 2, "uppercase": false, "stripPunct": true, "maxWords": 5, "maxChars": 26, "maxWidth": 0.82, "dim": 0.55, "pop": false },
+  "punch": { "font": "Bebas Neue", "size": 128, "y": 0.66, "color": "#FFFFFF", "active": "#FFE100", "emphasis": "#FF4B2B", "outline": 7, "outlineColor": "#000000", "shadow": 4, "uppercase": true, "stripPunct": true, "maxWords": 2, "maxChars": 16, "maxWidth": 0.86, "dim": 0, "pop": true }
+}

@@ -1,0 +1,1 @@
+{ "note": "Animated number with a label on a card", "dur": 2.6, "hideCaptions": false, "params": { "value": { "default": 100 }, "prefix": { "default": "" }, "suffix": { "default": "" }, "label": { "default": "" }, "color": { "default": "#35EC02" }, "y": { "default": 0.3 } } }

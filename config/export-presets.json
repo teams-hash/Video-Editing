@@ -1,0 +1,6 @@
+{
+  "reels":   { "note": "Instagram Reels / TikTok / Shorts", "crf": 18, "speed": "fast", "maxrate": "16M", "audio": "256k", "lufs": -14, "tp": -1 },
+  "youtube": { "note": "YouTube upload", "crf": 17, "speed": "medium", "maxrate": "40M", "audio": "320k", "lufs": -14, "tp": -1 },
+  "small":   { "note": "Small file for messages and review", "crf": 25, "speed": "fast", "maxrate": "5M", "audio": "160k", "lufs": -14, "tp": -1 },
+  "draft":   { "note": "Half size from proxies, fastest", "crf": 26, "speed": "ultrafast", "maxrate": "6M", "audio": "160k", "lufs": -14, "tp": -1, "scale": 0.5, "proxy": true }
+}

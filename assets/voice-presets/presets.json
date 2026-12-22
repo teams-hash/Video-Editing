@@ -1,0 +1,6 @@
+{
+  "off":        { "note": "Untouched voice, level matched only", "chain": "" },
+  "natural":    { "note": "Light clean-up for a decent recording", "chain": "highpass=f=75,afftdn=nr=8:nf=-45:tn=1,equalizer=f=280:t=q:w=1.1:g=-1.5,equalizer=f=3800:t=q:w=1.0:g=1.5,deesser=i=0.25,acompressor=threshold=-20dB:ratio=2.2:attack=8:release=140:makeup=1.5dB" },
+  "broadcast":  { "note": "Close, dense voice for social video", "chain": "highpass=f=85,afftdn=nr=12:nf=-42:tn=1,equalizer=f=300:t=q:w=1.0:g=-2.5,equalizer=f=130:t=q:w=0.9:g=1.5,equalizer=f=4200:t=q:w=1.0:g=2.5,deesser=i=0.4,acompressor=threshold=-24dB:ratio=3.5:attack=5:release=110:makeup=3dB" },
+  "noisy-room": { "note": "Strong noise reduction for fans, traffic and hiss", "chain": "highpass=f=100,afftdn=nr=24:nf=-34:tn=1,agate=threshold=-46dB:ratio=2:attack=5:release=180:range=0.18,equalizer=f=350:t=q:w=1.0:g=-2.5,equalizer=f=3600:t=q:w=1.0:g=2.5,deesser=i=0.35,acompressor=threshold=-22dB:ratio=3:attack=6:release=130:makeup=2dB" }
+}

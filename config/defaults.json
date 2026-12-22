@@ -1,0 +1,15 @@
+{
+  "port": 4747,
+  "fps": 30,
+  "aspect": "auto",
+  "whisperModel": "auto",
+  "language": null,
+  "encoder": "auto",
+  "opDelayMs": 220,
+  "proxyShortSide": 540,
+  "previewWavMaxSeconds": 600,
+  "minFreeDiskGB": 2,
+  "brollDirs": [],
+  "musicDirs": [],
+  "sfxDirs": []
+}

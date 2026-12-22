@@ -1,0 +1,7 @@
+{
+  "name": "video-editing",
+  "owner": { "name": "teams-hash" },
+  "plugins": [
+    { "name": "video-editor", "source": "./claude-skill", "description": "Edit videos with Claude in a live visual workspace. Needs the engine from this repository on the same computer." }
+  ]
+}

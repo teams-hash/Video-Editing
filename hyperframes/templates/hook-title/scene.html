@@ -1,0 +1,8 @@
+<style>#h{position:absolute;left:50%;width:84%;transform:translate(-50%,-50%);text-align:center;font-family:"Anton";text-transform:uppercase;line-height:1.16}
+.l{display:block;width:fit-content;max-width:100%;margin:0 auto calc(var(--u)*10);padding:calc(var(--u)*6) calc(var(--u)*30);font-size:calc(var(--u)*96)}</style>
+<div id="h"><span class="l" id="l1"></span><span class="l" id="l2"></span></div>
+<!--script-->
+$("#h").style.top=P.y*100+"%";text("#l1",P.line1);text("#l2",P.line2);
+$$(".l").forEach((e,i)=>{e.style.background=P.color;e.style.color=P.ink;const m=W*.84;let s=parseFloat(getComputedStyle(e).fontSize);while(e.offsetHeight>s*1.7&&s>30){s-=3;e.style.fontSize=s+"px"}
+tl.fromTo(e,{clipPath:"inset(0% 100% 0% 0%)",y:14},{clipPath:"inset(0% 0% 0% 0%)",y:0,duration:.32,ease:"power4.out"},.04+i*.1);
+tl.fromTo(e,{opacity:1},{opacity:0,duration:.18,ease:"power2.in",immediateRender:false},D-.22)});

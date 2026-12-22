@@ -1,0 +1,1 @@
+{ "note": "Name and role", "dur": 4, "params": { "name": { "default": "Name" }, "role": { "default": "" }, "color": { "default": "#35EC02" }, "y": { "default": 0.62 } } }

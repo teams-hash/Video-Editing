@@ -1,0 +1,1 @@
+{ "note": "Follow button with a tap, for the end", "dur": 2.8, "hideCaptions": false, "params": { "handle": { "default": "@yourname" }, "button": { "default": "Follow" }, "after": { "default": "Following" }, "color": { "default": "#35EC02" }, "ink": { "default": "#000000" }, "y": { "default": 0.36 } } }

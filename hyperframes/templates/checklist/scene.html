@@ -1,0 +1,9 @@
+<style>#c{position:absolute;left:50%;width:80%;background:#0b0b0de8;border-radius:calc(var(--u)*36);padding:calc(var(--u)*40) calc(var(--u)*48);color:#fff}
+#t{font:calc(var(--u)*62)/1.4 "Anton";text-transform:uppercase}.i{display:flex;gap:calc(var(--u)*24);align-items:center;font:calc(var(--u)*50)/1.35 "Poppins SemiBold";padding:calc(var(--u)*10) 0}.i b{flex:none;width:calc(var(--u)*46);height:calc(var(--u)*46);border-radius:50%}</style>
+<div id="c"><div id="t"></div><div id="l"></div></div>
+<!--script-->
+text("#t",P.title);const it=String(P.items).split("|").slice(0,5),at=String(P.at).split("|").map(Number);
+it.forEach((x)=>{const d=document.createElement("div");d.className="i";const b=document.createElement("b");b.style.background=P.color;const s=document.createElement("span");s.textContent=x.trim();d.append(b,s);$("#l").append(d)});
+gsap.set("#c",{xPercent:-50,yPercent:-50,top:P.y*100+"%"});tl.fromTo("#c",{opacity:0,y:40},{opacity:1,y:0,duration:.28,ease:"power3.out"},0);
+$$(".i").forEach((e,i)=>{const t=P.at&&at[i]>=0?at[i]:.2+i*Math.min(.6,(D-1)/it.length);tl.fromTo(e,{opacity:0,x:-30},{opacity:1,x:0,duration:.25,ease:"power3.out"},t);tl.fromTo(e.querySelector("b"),{scale:0},{scale:1,duration:.3,ease:"back.out(2.4)"},t+.05)});
+tl.fromTo("#c",{opacity:1},{opacity:0,duration:.2,immediateRender:false},D-.24);

@@ -1,0 +1,1 @@
+{ "note": "Up to five points that tick on one by one; separate with |", "dur": 4, "hideCaptions": false, "params": { "title": { "default": "" }, "items": { "default": "First|Second|Third" }, "at": { "default": "", "note": "seconds each item appears, separated with |" }, "color": { "default": "#35EC02" }, "y": { "default": 0.32 } } }

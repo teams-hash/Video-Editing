@@ -1,0 +1,43 @@
+// Pure logic: fast, no media.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyOp } from "../engine/lib/ops.mjs";
+import { resolveTimeline, viewRect, anchorToTime, layoutClips } from "../engine/lib/resolve.mjs";
+import { newProjectData } from "../engine/lib/store.mjs";
+import { opContext, fonts } from "../engine/lib/library.mjs";
+import { toAss } from "../engine/lib/captions.mjs";
+
+const words = "One two three. Um four five six seven. Eight nine ten.".split(" ").map((w, i) => ({ i, w, s: i + (i >= 3 ? 1 : 0), e: i + 0.6 + (i >= 3 ? 1 : 0), p: 1 }));
+const T = { main: words }, A = { main: { silences: [[2.6, 4], [12, 14]] } };
+const ctx = { ...opContext(), transcripts: T, analysis: (i) => A[i] };
+const fresh = () => { const p = newProjectData("x", "x", { w: 1080, h: 1920, fps: 30 }); const s = { id: "main", name: "m", kind: "video", duration: 14, w: 1920, h: 1080, hasAudio: true, fingerprint: "f" }; applyOp(p, { op: "source.add", source: s }, ctx); applyOp(p, { op: "source.add", source: { ...s, id: "cut" }, append: false }, ctx); return p; };
+const go = (p, ...ops) => { for (const o of ops) applyOp(p, o, ctx); return p; };
+const R = (p) => resolveTimeline(p, T, fonts());
+
+test("silence removal shortens the edit and never cuts into a word", () => {
+  const p = go(fresh(), { op: "cut.silence" }), r = R(p);
+  assert.ok(r.duration < 13); assert.equal(r.words.length, words.length);
+  for (const w of words) assert.ok(p.clips.some((c) => c.in <= w.s && c.out >= w.e), `word ${w.i} is whole`);
+});
+test("b-roll and sounds stay on their word after earlier footage is cut", () => {
+  const p = go(fresh(), { op: "broll.add", src: "cut", word: 7, dur: 1 }, { op: "sfx.add", file: "click", word: 7 }), at = (r) => r.words.find((w) => w.i === 7).t0;
+  let r = R(p); assert.ok(Math.abs(r.broll[0].start - at(r)) < 0.034);
+  go(p, { op: "cut.words", from: 0, to: 2 }, { op: "cut.fillers" }); const q = R(p);
+  assert.ok(at(q) < at(r) - 2); assert.ok(Math.abs(q.broll[0].start - at(q)) < 0.034); assert.ok(Math.abs(q.sfx[0].start - at(q)) < 0.034);
+});
+test("an item whose word is cut moves on and says so", () => { const p = go(fresh(), { op: "sfx.add", file: "click", word: 4 }, { op: "cut.words", from: 4, to: 4 }), r = R(p); assert.equal(r.sfx.length, 1); assert.equal(r.warnings.length, 1); });
+test("split, move, trim, speed and delete keep a gapless timeline", () => {
+  const p = go(fresh(), { op: "clip.split", at: 5 }, { op: "clip.split", at: 9 }, { op: "clip.move", id: "c3", before: "c1" }, { op: "clip.speed", id: "c1", speed: 2 }, { op: "clip.trim", id: "c2", start: 0.5 }), L = layoutClips(p);
+  assert.deepEqual(L.map((c) => c.id), ["c3", "c1", "c2"]); L.forEach((c, i) => assert.equal(c.f0, i ? L[i - 1].f1 : 0)); assert.equal(L[1].f1 - L[1].f0, 75);
+  go(p, { op: "clip.delete", id: "c3" }); assert.equal(R(p).clips[0].id, "c1");
+});
+test("bad operations are refused with a reason", () => {
+  const p = fresh(), no = (o, re) => assert.throws(() => applyOp(structuredClone(p), o, ctx), re);
+  no({ op: "nope" }, /Unknown operation/); no({ op: "clip.trim", id: "c9" }, /No clip/); no({ op: "clip.delete", id: "c1" }, /whole edit/); no({ op: "broll.add", src: "cut", word: 1, dur: 99 }, /left after/); no({ op: "caption.style", sise: 4 }, /Unknown caption/); no({ op: "sfx.add", file: "zzz", word: 1 }, /No sfx/); no({ op: "broll.add", src: "cut", word: 999 }, /does not exist/);
+  no({ op: "clip.speed", id: "c1", speed: "fast" }, /must be a number/); no({ op: "cut.words", from: 6, to: 3 }, /Bad word range/);
+});
+test("captions fit the width, never overlap, and keep up with fixes", () => {
+  const p = go(fresh(), { op: "caption.on", preset: "bold-pop" }, { op: "caption.fix", word: 0, text: "Uno" }, { op: "caption.style", size: 140 }), r = R(p); assert.ok(r.captions.length > 2); assert.equal(r.captions[0].words[0].text, "UNO");
+  r.captions.forEach((c, i) => i && assert.ok(c.start >= r.captions[i - 1].end - 1e-9)); const a = toAss(r, p.captions.style, fonts().Anton, 0, r.duration); assert.match(a, /UNO/); assert.equal(toAss({ ...r, captions: [] }, p.captions.style, fonts().Anton, 0, 1), null);
+});
+test("the crop window always stays inside the picture", () => { for (const z of [1, 1.3, 3]) for (const f of [0, 0.5, 1]) { const v = viewRect(1920, 1080, 1080, 1920, z, f, f); assert.ok(v.x >= 0 && v.y >= 0 && v.x + v.w <= 1920.001 && v.y + v.h <= 1080.001); assert.ok(Math.abs(v.w / v.h - 1080 / 1920) < 1e-6); } });
