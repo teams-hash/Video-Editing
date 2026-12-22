@@ -6,6 +6,8 @@ You give Claude a raw video and say what you want. Claude reads the transcript, 
 
 ![The live panel](docs/images/panel.png)
 
+![The Today page, with clients](docs/images/today.png)
+
 *The footage in this picture is generated test material.*
 
 ## Install
@@ -47,7 +49,7 @@ In the panel you can play the edit, click a moment and send a note about it, pau
 | Understand | Word-level transcript, silences, loudness and face position, all on your own computer |
 | Cut | Keep, reorder, trim, split, speed; remove pauses, fillers or chosen words |
 | Picture | Reframing for 9:16, 16:9, 1:1, 4:5; punch-ins; b-roll full, split or picture-in-picture; transitions |
-| Text and graphics | Word-timed captions in several styles; animated HyperFrames titles, stats, lists and keywords |
+| Text and graphics | Word-timed captions in 27 styles and 37 free fonts, or your own font; animated HyperFrames titles, stats, lists and keywords |
 | Sound | Voice clean-up, music that ducks under speech, effects placed on words, loudness matched for social platforms |
 | Export | Only the parts that changed are rendered again; every file is checked for length, sync, loudness and black frames |
 
@@ -64,7 +66,17 @@ When Claude is done, open **Customize** in the panel. Everything you do there is
 - **Brand Nat styles:** pick from picture cards, or paste codes such as `H10 C1 X5 S2`. 39 styles apply with one click, some in a simpler form that says what is left out. *Ask Claude* sends the others to Claude as a note. The guide's own pictures, all its styles and descriptions appear if you have the `brand-nat-styles` skill.
 - **Your own sounds:** `video-editor config sfxDirs "[\"D:/My sounds\"]"` adds a folder to the Sounds tab without copying it.
 
-**My looks** holds the caption and voice styles. *Create my own* lets you set font, colours, size, place and movement with a live picture, or tune the voice clean-up. Your looks are saved on your computer and work in every project.
+### Captions
+
+Open **Customize > Captions** to pick a style, swap the font and adjust size, colours, box and movement while you watch the video. Every card shows the real style; point at one to see it move. **Add your own font** takes a `.ttf` or `.otf` file, which stays on your computer. Variable fonts are refused with a message, because the export would use the wrong weight.
+
+![Every caption style](docs/images/looks.png)
+
+![Create your own caption style](docs/images/create-captions.png)
+
+### My looks
+
+**My looks** holds the caption and voice styles. *Create my own* lets you set font, colours, size, place, coloured box, glow, key words and movement with a live picture, or tune the voice clean-up. Your looks are saved on your computer and work in every project.
 
 ## Client folders
 
@@ -74,7 +86,9 @@ Open **Clients** in the panel and add a folder for each client. It keeps their e
 - **Save look to client** copies the look of an edit you like, so the next ones match it. **Use brand** puts the client's look on an edit you already have.
 - Finished videos go to `EXPORTS/<client>`. The folders are in `clients/` in your workspace, stay on your computer, and are ignored by git.
 
-Fonts are chosen from the ones in the editor; uploading a client's own font is not built in yet.
+For a client's own font, add it under **Captions**, then use **Save look to client**.
+
+![A client folder](docs/images/clients.png)
 
 ## Guides
 

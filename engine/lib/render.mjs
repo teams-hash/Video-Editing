@@ -140,7 +140,7 @@ function graph(ctx, f0, f1, clip) {
     const comp = composition(proj, g, tl.canvas), k = add(["-c:v", "libvpx-vp9", "-ss", String(n4((a - gf0) / fps)), "-i", comp.out], [comp.key, a - gf0]), o = next();
     fl.push(`[${k}:v]fps=${fps}:start_time=0,${sc !== 1 ? `scale=${W}:${H},` : ""}scale=out_range=tv:out_color_matrix=bt709,format=yuva420p,setpts=PTS+${a - f0}/${fps}/TB[gr${i}]`, `[${cur}][gr${i}]overlay=0:0:format=auto:enable='between(n,${a - f0},${z - f0 - 1})'[${o}]`); cur = o;
   });
-  const ass = toAss(tl, project.captions.style, fonts()[project.captions.style.font], t0, t1);
+  const ass = toAss(tl, project.captions.style, fonts()[project.captions.style.font], t0, t1, fonts());
   return { inputs, ids, fl, cur, N, ass, W, H, fps };
 }
 
@@ -149,9 +149,9 @@ function finish(g, dir, assName) {
   if (g.ass) { fs.writeFileSync(path.join(dir, assName), g.ass); fl.push(`[${g.cur}]ass=${assName}:fontsdir=fonts[cap]`); }
   return { filter: `${fl.join(";")};[${g.ass ? "cap" : g.cur}]format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[out]` };
 }
-function workDir(proj) {
+function workDir(proj, st = proj.load().captions.style) {
   const dir = proj.p("cache/render"); fs.mkdirSync(path.join(dir, "fonts"), { recursive: true });
-  for (const f of Object.values(fonts())) { const d = path.join(dir, "fonts", f.file); if (!fs.existsSync(d)) fs.copyFileSync(path.join(HOME, "assets/fonts", f.file), d); }
+  for (const f of [st.font, st.keyFont].map((n) => fonts()[n]).filter(Boolean)) { const d = path.join(dir, "fonts", f.file); if (!fs.existsSync(d)) fs.copyFileSync(f.path, d); }
   return dir;
 }
 
@@ -180,7 +180,7 @@ export async function frameAt(proj, ws, t, out, { preset = { scale: 0.5 } } = {}
   // A caption pop needs its own start inside the window, so look a few frames back when not in a transition.
   const a = inTr ? f0 : Math.max(c.f0 + (c.transition ? Math.ceil(c.transition.dur * tl.canvas.fps) : 0), f - 4), g = graph({ project, tl, ws, proj, preset }, Math.min(a, f), f + 1, c), nm = `frame-${process.pid}-${f}.ass`;
   const { filter } = finish(g, dir, nm);
-  await ffmpeg([...g.inputs, "-filter_complex", `${filter};[out]select='eq(n,${g.N - 1})'[one]`, "-map", "[one]", "-frames:v", "1", "-update", "1", "-q:v", "3", out], { cwd: dir });
+  await ffmpeg([...g.inputs, "-filter_complex", `${filter};[out]select='eq(n,${g.N - 1})',scale=in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc,format=yuvj420p,setparams=colorspace=smpte170m:range=pc[one]`, "-map", "[one]", "-frames:v", "1", "-update", "1", "-q:v", "3", out], { cwd: dir });
   fs.rmSync(path.join(dir, nm), { force: true }); return out;
 }
 

@@ -1,0 +1,8 @@
+{
+  "Bold": ["Montserrat ExtraBold", "Montserrat Black", "Poppins ExtraBold", "Archivo Black", "Anton", "Bebas Neue", "Barlow Condensed ExtraBold", "Barlow Condensed Black Italic", "Fjalla One", "Kanit Black", "Kanit Black Italic", "Russo One", "Staatliches", "Rubik Mono One", "Bowlby One", "Alfa Slab One"],
+  "Clean": ["Poppins SemiBold", "Paytone One"],
+  "Fun": ["Lilita One", "Titan One", "Luckiest Guy", "Bangers", "Sigmar One"],
+  "Handwritten": ["Permanent Marker", "Caveat Brush", "Patrick Hand", "Pacifico", "Yellowtail"],
+  "Elegant": ["DM Serif Display", "DM Serif Display Italic", "Instrument Serif", "Instrument Serif Italic", "Abril Fatface"],
+  "Retro": ["Shrikhand", "Special Elite", "Press Start 2P", "Black Ops One"]
+}

@@ -13,4 +13,4 @@ Each kind of thing is found by looking in its folder or file, so most additions 
 
 Run the tests with `npm test`, and the whole workflow with `npm run acceptance`. Neither needs any footage.
 
-![My looks, with Create my own open](images/looks.png)
+![My looks, with Create my own open](images/create-captions.png)

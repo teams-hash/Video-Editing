@@ -25,7 +25,7 @@ Clients     clients · client <name> · client new "<name>" · client set <name>
 Look        transcript [--words] · status · show · frame <seconds> [--out f.jpg] · sheet [--n 12] · ops
 Plan        plan <file.json|-> · step <n> doing|done|skipped
 Edit        op '<json>' · apply <file.json|-> [--delay ms] · undo · redo
-Listen      notes · wait [--seconds 600] · library sfx|music|broll|styles|effects|templates|captions|voices [search words]
+Listen      notes · wait [--seconds 600] · library sfx|music|broll|styles|effects|templates|captions|fonts|voices [search words]
 Finish      render [--draft] [--preset reels|youtube|small] · check <file> · stems <source> · clean [--all]
 Panel       panel · stop
 
@@ -137,6 +137,7 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
     const L = await import("../engine/lib/library.mjs"), k = pos.shift() || "sfx", q = pos.join(" ");
     if (k === "styles") { for (const s of L.styles()) console.log(`${s.code.padEnd(4)} ${s.ready ? "ready " : "build "} ${s.name}${s.near ? ` (${s.near})` : ""}${s.media ? " [needs src]" : ""}`); return; }
     if (k === "effects") { const { EFFECTS } = await import("../engine/lib/resolve.mjs"); for (const [n, e] of Object.entries(EFFECTS)) console.log(`${n.padEnd(10)} ${e.name}. ${e.note}`); return; }
+    if (k === "fonts") { for (const f of Object.values(L.fonts()).sort((a, b) => (a.kind || "").localeCompare(b.kind || ""))) console.log(`${(f.mine ? "Mine" : f.kind || "Other").padEnd(12)} ${f.family}`); return; }
     if (["templates", "voices", "captions"].includes(k)) { const o = { templates: L.templates, voices: L.voicePresets, captions: L.captionStyles }[k](); for (const [n, v] of Object.entries(o)) console.log(`${n.padEnd(14)} ${v.note || ""} ${v.params ? JSON.stringify(Object.fromEntries(Object.entries(v.params).map(([a, b]) => [a, b.default]))) : k === "captions" ? `${v.font}, ${v.size}px` : ""}`); return; }
     const r = q ? L.search(k, q) : L.list(k); console.log(r.slice(0, 60).map((f) => path.relative(HOME, f).startsWith("..") ? f : path.relative(HOME, f)).join("\n") || "Nothing found");
   },

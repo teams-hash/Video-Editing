@@ -2,12 +2,13 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { spawn } from "node:child_process";
 import { HOME, USER_DIR, WIN, config, readJson, writeJson, workspace, ensureWorkspace } from "./paths.mjs";
 import { Project, listProjects } from "./store.mjs";
 import { saveLook, deleteLook } from "./looks.mjs";
 import * as K from "./clients.mjs";
-import { builtIn, fonts, templates, captionStyles, voicePresets, list, styles, soundKind, nice, guideDir, assetPath, VIDEO_EXT, IMAGE_EXT, AUDIO_EXT } from "./library.mjs";
+import { builtIn, fonts, fontList, addFont, FONT_EXT, templates, captionStyles, voicePresets, list, styles, soundKind, nice, guideDir, assetPath, VIDEO_EXT, IMAGE_EXT, AUDIO_EXT } from "./library.mjs";
 import { composition } from "./graphics.mjs";
 import { resolveTimeline } from "./resolve.mjs";
 import { audioKey } from "./audio.mjs";
@@ -15,7 +16,7 @@ import { frameAt } from "./render.mjs";
 import { lineHeight } from "./captions.mjs";
 
 const PANEL = path.join(HOME, "visual-editor"), INFO = path.join(USER_DIR, "server.json");
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac", ".mov": "video/mp4", ".m4v": "video/mp4", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".otf": "font/otf", ".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac", ".mov": "video/mp4", ".m4v": "video/mp4", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 export async function running() {
   const i = readJson(INFO, null); if (!i) return null;
@@ -82,7 +83,7 @@ export function serve(ws = workspace()) {
       else if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "Method" }, 405);
       if (seg[0] === "api") return await api(req, res, u, seg.slice(1), json);
       if (seg[0] === "shared" && seg[1] === "resolve.mjs") return sendFile(req, res, path.join(HOME, "engine/lib/resolve.mjs"));
-      if (seg[0] === "fonts") { const f = inside(path.join(HOME, "assets/fonts"), seg[1] || ""); return f ? sendFile(req, res, f, true) : json({ error: "Bad path" }, 400); }
+      if (seg[0] === "fonts") { const f = Object.values(fonts()).find((x) => x.file === seg[1])?.path; return f ? sendFile(req, res, f, true) : json({ error: "No such font" }, 404); }
       if (seg[0] === "media") { const f = inside(proj(seg[1]).p("cache"), seg.slice(2).join("/")); return f ? sendFile(req, res, f) : json({ error: "Bad path" }, 400); }
       if (seg[0] === "guide") { const g = guideDir(), f = g && inside(path.join(g, "guide"), seg.slice(1).join("/") || "index.html"); return f ? sendFile(req, res, f) : json({ error: "The style guide is not installed on this computer" }, 404); }
       if (seg[0] === "exports") { const p = proj(seg[1]), r = readJson(p.p("last-render.json"), null); return r ? sendFile(req, res, r.file) : json({ error: "No render" }, 404); }
@@ -99,7 +100,7 @@ export function serve(ws = workspace()) {
       const ps = listProjects(ws).map((p) => { const d = path.join(ws.PROJECTS, p.id), pr = readJson(path.join(d, "project.json")), a = pr.clips[0] && readJson(path.join(d, "analysis", `${pr.clips[0].src}.json`), null); return { ...p, strip: a?.strip && { ...a.strip, src: pr.clips[0].src }, in: pr.clips[0]?.in, rendered: fs.existsSync(path.join(d, "last-render.json")) }; });
       return json({ projects: ps, raw: files(ws.RAW, VIDEO_EXT), exports: [["", ws.EXPORTS], ...(fs.existsSync(ws.EXPORTS) ? fs.readdirSync(ws.EXPORTS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => [d.name, path.join(ws.EXPORTS, d.name)]) : [])].flatMap(([client, d]) => files(d, VIDEO_EXT).map((f) => ({ ...f, client }))).sort((a, b) => b.modified - a.modified), clients: K.listClients(ws.CLIENTS).map((c) => ({ id: c.id, name: c.name, accent: c.accent, logo: c.logo, styles: c.styles })), workspace: ws.root });
     }
-    if (seg[0] === "library") return json({ sfx: list("sfx").map((f) => ({ ref: f, name: nice(f), kind: soundKind(f) })), music: list("music").map((f) => ({ ref: f, name: nice(f), kind: "Music" })), styles: styles(), guide: !!guideDir(), captions: captionStyles(), voices: voicePresets(), templates: templates(), fonts: fonts(), lineHeight });
+    if (seg[0] === "library") return json({ sfx: list("sfx").map((f) => ({ ref: f, name: nice(f), kind: soundKind(f) })), music: list("music").map((f) => ({ ref: f, name: nice(f), kind: "Music" })), styles: styles(), guide: !!guideDir(), captions: captionStyles(), voices: voicePresets(), templates: templates(), fonts: fontList(), lineHeight });
     if (seg[0] === "look" && req.method === "POST") { const b = await body(req); if (b.remove) { deleteLook(b); return json({ ok: true }); } return json({ name: saveLook(b, { fonts: fonts(), builtIn: builtIn() }) }); }
     if (seg[0] === "client") {
       const R = ws.CLIENTS, cid = u.searchParams.get("id"), full = (c) => ({ ...c, codes: K.styleCodes(c.styles), grades: K.GRADES, folder: K.clientDir(R, c.id), ...Object.fromEntries(Object.keys(K.KINDS).map((k) => [k, K.clientFiles(R, c.id, k).map((f) => path.basename(f))])) });
@@ -114,6 +115,11 @@ export function serve(ws = workspace()) {
     const pool = () => [...brand, ...["RAW"].flatMap((k) => fs.readdirSync(ws[k]).map((f) => path.join(ws[k], f))), ...list("broll")].filter((f) => VIDEO_EXT.test(f) || IMAGE_EXT.test(f));
     if (seg[0] === "files") return json(pool().map((f) => ({ ref: f, name: path.basename(f), kind: IMAGE_EXT.test(f) ? "image" : "video", brand: brand.includes(f), at: fs.statSync(f).mtimeMs })).sort((a, b) => b.brand - a.brand || b.at - a.at).slice(0, 400));
     if (seg[0] === "raw") { const r = u.searchParams.get("ref"); return pool().includes(r) || list("sfx").includes(r) || list("music").includes(r) ? sendFile(req, res, r) : json({ error: "Not in the library" }, 404); }
+    if (seg[0] === "font" && req.method === "PUT") {
+      const name = path.basename(u.searchParams.get("name") || ""); if (!FONT_EXT.test(name)) return json({ error: "Choose a .ttf or .otf font file" }, 415); const parts = []; let size = 0;
+      for await (const c of req) { if ((size += c.length) > 2e7) return json({ error: "That font file is too big (20 MB at most)" }, 413); parts.push(c); }
+      const tmp = path.join(os.tmpdir(), `ve-font-${process.pid}-${Date.now()}`); fs.writeFileSync(tmp, Buffer.concat(parts)); try { return json({ family: addFont(tmp, name) }); } finally { fs.rmSync(tmp, { force: true }); }
+    }
     if (seg[0] === "upload" && req.method === "PUT") {
       const name = path.basename(u.searchParams.get("name") || "").replace(/[<>:"|?*\x00-\x1f]/g, ""); if (![VIDEO_EXT, IMAGE_EXT, AUDIO_EXT].some((r) => r.test(name)) && !(u.searchParams.get("to") in K.KINDS && /\.(pdf|txt|md)$/i.test(name))) return json({ error: "Not a video, image or audio file" }, 415);
       const to = u.searchParams.get("to"), who = u.searchParams.get("client"), cl = who ? K.readClient(ws.CLIENTS, who) : null; if (who && !cl) return json({ error: "Unknown client" }, 404); if (to in K.KINDS && !cl) return json({ error: "Choose a client first" }, 400);

@@ -2,10 +2,11 @@
 import { EFFECTS, FRAMES, ANIMS, brollRect, framePad, clamp } from "/shared/resolve.mjs";
 
 import { art, loadArt } from "./styleart.js";
+import { sampleBox, fontPicker } from "./captions.js";
 const TRANS = { dissolve: "Dissolve", blur: "Blur", zoomin: "Zoom through", slideleft: "Slide left", slideright: "Slide right", slideup: "Slide up", fadeblack: "Dip to black", flash: "Flash" };
 const FRAME_NAMES = { none: "No frame", rounded: "Rounded", polaroid: "Polaroid", border: "White border", circle: "Circle" };
 const ANIM_NAMES = { none: "None", fade: "Fade", pop: "Pop", slideup: "From below", slidedown: "From above", slideleft: "From the right", slideright: "From the left" };
-const TABS = [["broll", "B-roll"], ["photo", "Photo overlay"], ["text", "Text"], ["effects", "Effects"], ["sfx", "Sounds"], ["music", "Music"], ["styles", "Brand Nat styles"]];
+const TABS = [["broll", "B-roll"], ["photo", "Photo overlay"], ["captions", "Captions"], ["text", "Text"], ["effects", "Effects"], ["sfx", "Sounds"], ["music", "Music"], ["styles", "Brand Nat styles"]];
 
 export function custom(X) {
   const { $, el, api, toast, safe, sendOp, player } = X;
@@ -70,6 +71,18 @@ export function custom(X) {
     box.append(el("h6", "", "Transition on the nearest cut"), cards(Object.entries(TRANS).map(([k, n]) => [n, "", () => { const c = near(); if (!c) throw new Error("There is no cut yet. Split the clip first"); return sendOp({ op: "clip.transition", id: c.id, type: k, dur: 0.35 }).then((r) => { if (r) { player.seek(Math.max(0, c.start - 0.4)); player.play(); } }); }])));
     const f = el("div", "fields"); f.append(field("Brightness", slider(-0.3, 0.3, 0.01, col.brightness, (v) => v.toFixed(2), set("brightness"))), field("Contrast", slider(0.6, 1.6, 0.01, col.contrast, (v) => v.toFixed(2), set("contrast"))), field("Colour", slider(0, 2, 0.01, col.saturation, (v) => v.toFixed(2), set("saturation")))); box.append(el("h6", "", "Whole video"), f);
   }
+  // Captions for the open video: pick a look, swap the font, adjust. Every change is one undoable step.
+  const same = (a, b) => Object.keys(b).every((k) => k === "mine" || a[k] === b[k]);
+  function captions(box) {
+    const cap = X.S.project.captions, st = cap.style, set = (o) => sendOp({ op: "caption.style", ...o }), bar = el("div", "bar"), looks = el("div", "caplooks"), f = el("div", "fields"), color = (k, d) => input(st[k] || d, (v) => set({ [k]: v.toUpperCase() }), "color");
+    const arrived = async (r) => { for (let i = 0; r && i < 40 && X.S.project.captions === cap; i++) await new Promise((d) => setTimeout(d, 50)); }, say = async (n) => { const r = await sendOp({ op: "caption.on", preset: n }); await arrived(r); if (r && X.TL.captions.length) { const c = X.TL.captions.find((c) => c.end > player.t) || X.TL.captions[0]; if (player.t < c.start) player.seek(c.start + 0.2); } shelf(); };
+    bar.append(btn(cap.enabled ? "Turn captions off" : "Turn captions on", async () => { await arrived(await sendOp({ op: cap.enabled ? "caption.off" : "caption.on" })); shelf(); }), btn("＋ Create my own", () => X.makeLook(), "gold"));
+    looks.append(...Object.entries(X.lib.captions).map(([n, s]) => { const b = btn("", () => say(n), cap.enabled && same(st, s) ? "on" : "", s.font), x = sampleBox(s, X); b.onpointerenter = b.onfocus = x.play; b.onpointerleave = b.onblur = x.stop; b.append(x, el("small", "", n.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()))); return b; }));
+    f.append(field("Size", slider(30, 200, 2, st.size, (v) => v, (v) => set({ size: v }))), field("Height on screen", slider(0.15, 0.85, 0.01, st.y, pct, (v) => set({ y: v }))), field("Words at a time", slider(1, 10, 1, st.maxWords, (v) => v, (v) => set({ maxWords: v, maxChars: v * 6 + 6 }))), field("Text colour", color("color")), field("Spoken word", color("active")), field("Key words", color("emphasis")),
+      field("Coloured box", select([["", "None"], ["word", "Behind the spoken word"], ["line", "Behind the whole line"]], st.box || "", (v) => set({ box: v }))), field("Box colour", color("boxColor", "#FF3B30")), field("Captions come in", select([["", "Straight away"], ["fade", "Fade in"], ["rise", "Rise up"], ["zoom", "Zoom in"]], st.move || "", (v) => set({ move: v }))));
+    const fonts = fontPicker(X, { value: st.font, onPick: async (n, fresh) => { const r = await set({ font: n }); if (r) toast(`Captions now use ${n}`); if (fresh) { await arrived(r); shelf(); } } });
+    box.append(bar, el("h6", "", "Style"), looks, el("h6", "", "Font"), fonts, el("h6", "", "Adjust"), f);
+  }
   async function styles(box) {
     await loadArt(X.lib.guide);
     const all = X.lib.styles, known = new Map(all.map((s) => [s.code, s])), form = el("form", "bar"), i = el("input", "q"); i.placeholder = "Paste codes, for example H10 C1 X5 S2"; const cl = X.clients.find((c) => c.id === X.S.project.client); if (cl?.styles) { i.value = cl.styles; i.title = `${cl.name}'s styles`; } i.setAttribute("aria-label", "Style codes");
@@ -91,7 +104,7 @@ export function custom(X) {
   let ticket = 0;
   async function shelf() {
     if (!X.S) return; const my = ++ticket, box = el("div"); $("#kinds").replaceChildren(...TABS.map(([k, n]) => { const b = el("button", tab === k ? "on" : "", n); b.onclick = () => { tab = k; pickFor = null; stopSound(); shelf(); }; return b; }));
-    await { broll: media, photo: media, text, effects, sfx: sounds, music: sounds, styles }[tab](box); if (my === ticket) $("#shelf").replaceChildren(box);
+    await { broll: media, photo: media, captions, text, effects, sfx: sounds, music: sounds, styles }[tab](box); if (my === ticket) $("#shelf").replaceChildren(box);
   }
 
   /* ---------- the selected item ---------- */

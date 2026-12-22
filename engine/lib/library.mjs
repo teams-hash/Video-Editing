@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { HOME, config, readJson } from "./paths.mjs";
+import { HOME, USER_DIR, config, readJson } from "./paths.mjs";
 import { STYLES } from "./styles.mjs";
 import { myLooks } from "./looks.mjs";
 
@@ -47,17 +47,30 @@ export function readFont(file) {
       break;
     }
   }
+  if (b.readUInt16BE(t.head + 44) & 1 && !/bold|black|heavy/i.test(family)) family += " Bold"; // the full name, so the export finds this exact weight
   if (b.readUInt16BE(t.head + 44) & 2 && !/italic/i.test(family)) family += " Italic";
   // libass sizes text by (winAscent + winDescent); CSS sizes by the em. This converts CSS px to libass size.
-  return { family, file: path.basename(file), upm, winAscent: winA, winDescent: winD, assScale: (winA + winD) / upm, adv };
+  return { family, file: path.basename(file), upm, winAscent: winA, winDescent: winD, assScale: (winA + winD) / upm, cap: b.readUInt16BE(t["OS/2"]) >= 2 && b.readInt16BE(t["OS/2"] + 88) > 0 ? b.readInt16BE(t["OS/2"] + 88) / upm : 0.7, variable: !!t.fvar, adv };
 }
 let fontCache;
 export function fonts() {
   if (fontCache) return fontCache;
   fontCache = {};
-  for (const f of walk(path.join(HOME, "assets/fonts"), /\.ttf$/i)) { const x = readFont(f); fontCache[x.family] = x; }
+  for (const f of walk(path.join(HOME, "assets/fonts"), /\.ttf$/i)) { const x = readFont(f); fontCache[x.family] = { ...x, path: f }; }
+  for (const f of walk(MY_FONTS, FONT_EXT)) try { const x = readFont(f); if (!fontCache[x.family]) fontCache[x.family] = { ...x, path: f, mine: true }; } catch {}
+  for (const [k, l] of Object.entries(readJson(path.join(HOME, "config/caption-fonts.json"), {}))) for (const n of l) if (fontCache[n]) fontCache[n].kind = k;
   return fontCache;
 }
+// The person's own fonts stay in their user folder: a brand font is often licensed to them only.
+export const FONT_EXT = /\.(ttf|otf)$/i, MY_FONTS = path.join(USER_DIR, "fonts");
+export function addFont(tmp, name) {
+  let x; try { x = readFont(tmp); } catch { throw new Error("That file is not a font this editor can read. Use a .ttf or .otf file"); }
+  if (!x.family || !x.adv.a) throw new Error("That font has no normal letters, so it cannot be used for captions"); if (x.variable) throw new Error(`${x.family} is a variable font. Download the "static" version and add one weight, such as Bold`);
+  if (/[{}\\,"<>\r\n]/.test(x.family)) throw new Error("That font's name has characters the editor cannot use"); if (fonts()[x.family]) throw new Error(`You already have ${x.family}`);
+  fs.mkdirSync(MY_FONTS, { recursive: true }); let file = name.replace(/[^\w.-]+/g, "-"); const used = new Set(Object.values(fonts()).map((f) => f.file.toLowerCase())); for (let n = 2; used.has(file.toLowerCase()); n++) file = `${n}-${name.replace(/[^\w.-]+/g, "-")}`;
+  fs.copyFileSync(tmp, path.join(MY_FONTS, file)); fontCache = null; return x.family;
+}
+export const fontList = () => Object.fromEntries(Object.entries(fonts()).map(([k, { path: _, ...f }]) => [k, f]));
 export const builtIn = () => ({ captions: readJson(path.join(HOME, "config/caption-styles.json")), voices: readJson(path.join(HOME, "assets/voice-presets/presets.json")) });
 export const captionStyles = () => ({ ...builtIn().captions, ...myLooks().captions });
 export const voicePresets = () => ({ ...builtIn().voices, ...myLooks().voices });

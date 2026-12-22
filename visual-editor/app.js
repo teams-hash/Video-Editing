@@ -2,6 +2,7 @@ import { resolveTimeline, viewRect, clipZoomAt, brollRect, splitSpeakerY, clamp,
 import { custom } from "./custom.js";
 import { myLooksPage } from "./looks.js";
 import { clientsPage } from "./clients.js";
+import { paintCaption } from "./captions.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -58,7 +59,7 @@ $("#pick").onchange = (e) => openProject(e.target.value);
 let S = null, TL = null, lib = null, words = {}, peaks = {}, es = null, srcKey = "", chunks = null, lastOp = 0, busy = null;
 async function openProject(id) { if (id === pid && es) return go("editor"); location.search = "?p=" + encodeURIComponent(id); }
 async function connect() {
-  lib = await api("library"); $("#fonts").textContent = Object.values(lib.fonts).map((f) => `@font-face{font-family:"${f.family}";src:url("/fonts/${f.file}");ascent-override:${(f.winAscent / f.upm) * 100}%;descent-override:${(f.winDescent / f.upm) * 100}%;line-gap-override:0%}`).join("");
+  await loadLib();
   if (!pid) return go("today"); (await api(`log?p=${pid}`)).forEach((e) => addLog(e, true)); go("editor"); $("#log").scrollTop = 1e9; home();
   es = new EventSource(`/api/events?p=${pid}`); es.onopen = () => { $("#conn").textContent = "live"; $("#conn").classList.add("on"); }; es.onerror = () => { $("#conn").textContent = "reconnecting"; $("#conn").classList.remove("on"); };
   let q = Promise.resolve(); es.addEventListener("state", (m) => { const d = JSON.parse(m.data); q = q.then(() => onState(d)).catch((e) => console.error(e)); });
@@ -149,8 +150,8 @@ const player = (() => {
   const gkey = (g) => JSON.stringify([g.id, g.template, g.params, +(g.end - g.start).toFixed(3), S.project.canvas]);
   function captions(tt, st, H) {
     const g = TL.captions.find((x) => tt >= x.start - 1e-6 && tt < x.end - 1e-6), q = (x) => Math.round(x * S.project.canvas.fps) / S.project.canvas.fps, box = $("#caps"); if (!g) { if (capKey) { box.replaceChildren(); capKey = ""; } return; }
-    let k = 0; g.words.forEach((w, i) => { if (i && tt >= q(w.t0) - 1e-6) k = i; }); const pop = st.pop ? clamp((tt - g.start) / 0.09, 0, 1) : 1, key = JSON.stringify([g.id, k, pop, st, g.y, g.words.map((w) => w.text + w.emph)]); if (key === capKey) return; capKey = key; const f = lib.fonts[st.font], lh = f ? f.assScale : 1.4;
-    box.replaceChildren(...g.lines.map((l, li) => { const d = el("div", "cl"), o = st.outline, y = (g.y ?? st.y) * H + (li - (g.lines.length - 1) / 2) * st.size * lib.lineHeight; Object.assign(d.style, { font: `${st.size}px/${lh} "${st.font}"`, top: y - (st.size * lh) / 2 + "px", webkitTextStroke: `${o * 2}px ${st.outlineColor}`, textShadow: st.shadow ? `${st.shadow}px ${st.shadow}px 0 #00000080` : "", transform: pop < 1 ? `scale(${0.88 + 0.12 * pop})` : "" }); l.forEach((w, i) => { const s = el("span", "", w.text); s.style.color = w.emph ? st.emphasis : w.n === k ? st.active : st.color; if (st.dim && w.n > k) s.style.opacity = st.dim; d.append(i ? " " : "", s); }); return d; }));
+    const quiet = !st.pop && !st.move && (st.grow || 1) === 1, on = g.words.filter((w, i) => i && tt >= q(w.t0) - 1e-6).length, key = JSON.stringify([g.id, quiet || !playing ? on : 0, quiet ? 0 : Math.round(tt * 60), st, g.y, g.words.map((w) => w.text + w.emph)]); if (key === capKey) return; capKey = key;
+    paintCaption(box, g, st, lib.fonts, S.project.canvas, tt, lib.lineHeight);
   }
   function loop() { if (!playing) return; t = now(); if (t >= (TL?.duration || 0) - 0.02) { api_.pause(); t = 0; } draw(); requestAnimationFrame(loop); }
   audio.oncanplay = () => { if (ready || audio.src !== want) return; ready = true; if (playing) { audio.currentTime = now(); audio.play().catch(() => {}); } };
@@ -215,9 +216,10 @@ $("#pause").onclick = safe(() => api(`pause?p=${pid}`, { paused: !S.control.paus
 $("#ok").onclick = safe(async () => { await api(`verdict?p=${pid}`, { approved: true }); toast("Approved. Claude can export it."); }); $("#back").onclick = safe(async () => { await api(`verdict?p=${pid}`, { approved: false }); toast("Sent back with your notes"); });
 addEventListener("keydown", (e) => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || page !== "editor") return; const k = e.key; if (k === " ") { e.preventDefault(); player.toggle(); } else if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); player.seek(player.t + (k === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 1 / S.project.canvas.fps)); } else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); $(e.shiftKey ? "#redo" : "#undo").click(); } else if (k === "s") act("split"); else if (k === "Delete" || k === "Backspace") act("del"); });
 
-const looks = myLooksPage({ $, el, api, toast, safe, sendOp, get S() { return S; }, get lib() { return lib; }, reload: async () => { lib = await api("library"); } });
+const looks = myLooksPage({ $, el, api, toast, safe, sendOp, get S() { return S; }, get lib() { return lib; }, reload: () => loadLib() });
 function sources() { $("#sources").replaceChildren(...Object.values(S.project.sources).map((s) => { const d = el("div", "card"), t = el("span", "thumb"); thumbCss(t, pid, S.analysis[s.id]?.strip, s.id); if (s.kind === "image") { t.style.backgroundImage = `url("${media(s.id)}")`; } d.append(t, el("b", "", s.name), el("small", "", `${s.w || "–"}×${s.h || "–"} · ${s.kind === "image" ? "still" : mmss(s.duration)}`)); return d; })); }
-const C = custom({ $, el, api, toast, safe, sendOp, player, select, find, KIND, mmss, thumbCss, media, get S() { return S; }, get TL() { return TL; }, get lib() { return lib; }, get clients() { return clients; }, get pid() { return pid; }, get sel() { return sel; }, get K() { return K; }, get pps() { return pps; }, reload: async () => { lib = await api("library"); }, upload: uploadTo });
+const C = custom({ $, el, api, toast, safe, sendOp, player, select, find, KIND, mmss, thumbCss, media, get S() { return S; }, get TL() { return TL; }, makeLook: () => { go("looks"); looks.edit("captions"); }, get lib() { return lib; }, get clients() { return clients; }, get pid() { return pid; }, get sel() { return sel; }, get K() { return K; }, get pps() { return pps; }, reload: () => loadLib(), upload: uploadTo });
+const loadLib = async () => { lib = await api("library"); $("#fonts").textContent = Object.values(lib.fonts).map((f) => `@font-face{font-family:"${f.family}";src:url("/fonts/${f.file}");ascent-override:${(f.winAscent / f.upm) * 100}%;descent-override:${(f.winDescent / f.upm) * 100}%;line-gap-override:0%}`).join(""); };
 const CL = clientsPage({ $, el, api, toast, safe, projectCard, go: (p) => go(p), upload: uploadTo, changed: () => home(), get lib() { return lib; } });
 $("#who").onchange = safe(async (e) => { const v = e.target.value; e.target.blur(); await api(`op?p=${pid}`, { op: "client.set", client: v || null }); await home(); C.client(); if (v) toast("Press Use brand to give this edit their look, or Save look to client to keep this one."); });
 $("#usebrand").onclick = safe(async (e) => { const b = e.target; b.disabled = true; toast("Applying the brand…"); try { const r = await api(`brand?p=${pid}`, { client: S.project.client }); toast(r.note ? `Brand applied, but ${r.note}` : "Brand applied. Undo takes it back."); } finally { b.disabled = false; } });

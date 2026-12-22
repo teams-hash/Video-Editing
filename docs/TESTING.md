@@ -5,7 +5,7 @@ Only things that were actually run are marked as passed.
 ## Run the tests yourself
 
 ```
-npm test             # 16 tests of the edit logic, FFmpeg renders, sync, colour, undo
+npm test             # 17 tests of the edit logic, FFmpeg renders, sync, colour, undo
 npm run acceptance   # the whole product, from raw video to checked export
 ```
 
@@ -31,6 +31,9 @@ npm run acceptance   # the whole product, from raw video to checked export
 | Customize: add, drag, trim, resize, own sound, style codes, export | Passed, driven with a real mouse in Chrome | Not tested |
 | 11 effects and 4 overlay types look the same in the preview and the export | Passed, 16 moments compared | Not tested |
 | Client folders: brand on a new edit, copy a look, references, logo in the export | Passed | Not tested |
+| 27 caption styles look the same in the preview and the export | Passed, caption edges within about 2 px at half size, up to 4 px on thick shadows | Not tested |
+| Own font: static accepted and exported, variable refused | Passed | Not tested |
+| Brand colour in the exported file | Passed, asked for 229/38/42, got 228/37/44 | Not tested |
 | Uninstall keeps videos | Passed | Not tested |
 
 ## Not tested yet

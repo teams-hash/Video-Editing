@@ -1,7 +1,8 @@
 // Every edit is one of these operations. Pure functions on the project data: no files, no rendering.
-import { layoutClips, anchorToTime, timeToAnchor, matchWord, clamp, FRAMES, ANIMS, EFFECTS } from "./resolve.mjs";
+import { CAPTION_EXTRAS, layoutClips, anchorToTime, timeToAnchor, matchWord, clamp, FRAMES, ANIMS, EFFECTS } from "./resolve.mjs";
 import { STYLES } from "./styles.mjs";
 import { brandParams } from "./clients.mjs";
+import { checkCaptionExtras } from "./looks.mjs";
 
 const need = (v, msg) => { if (v === undefined || v === null || v === "") throw new Error(msg); return v; };
 const num = (v, name) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(`${name} must be a number`); return n; };
@@ -265,10 +266,11 @@ export const OPS = {
     p.captions.enabled = true; return { label: `Captions on${a.preset ? ` (${a.preset})` : ""}`, touched: ["captions"] };
   } },
   "caption.off": { help: "{}", run(p) { p.captions.enabled = false; return { label: "Captions off", touched: ["captions"] }; } },
-  "caption.style": { help: "{size?, y?, color?, active?, font?, maxWords?, uppercase?, ...} or {scale:1.2}", run(p, a, ctx) {
+  "caption.style": { help: "{size?, y?, color?, active?, font?, maxWords?, uppercase?, box?:word|line, boxColor?, boxOpacity?, glow?, glowColor?, grow?, spacing?, keyFont?, keyScale?, autoKey?, move?:rise|zoom|fade} or {scale:1.2}", run(p, a, ctx) {
     const { op, scale, ...rest } = a, st = p.captions.style;
-    for (const k of Object.keys(rest)) if (!(k in st)) throw new Error(`Unknown caption setting "${k}". Have: ${Object.keys(st).join(", ")}`);
-    if (rest.font && ctx.fonts && !ctx.fonts[rest.font]) throw new Error(`No font "${rest.font}". Have: ${Object.keys(ctx.fonts).join(", ")}`);
+    for (const k of Object.keys(rest)) if (!(k in st) && !(k in CAPTION_EXTRAS)) throw new Error(`Unknown caption setting "${k}". Have: ${[...new Set([...Object.keys(st), ...Object.keys(CAPTION_EXTRAS)])].join(", ")}`);
+    for (const f of [rest.font, rest.keyFont]) if (f && ctx.fonts && !ctx.fonts[f]) throw new Error(`No font "${f}". Have: ${Object.keys(ctx.fonts).join(", ")}`);
+    checkCaptionExtras(rest);
     Object.assign(st, rest); if (scale) st.size = Math.round(st.size * num(scale, "scale"));
     return { label: `Caption style: ${[...Object.entries(rest).map(([k, v]) => `${k} ${v}`), ...(scale ? [`size ${st.size}`] : [])].join(", ")}`, touched: ["captions"] };
   } },

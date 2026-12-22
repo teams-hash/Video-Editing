@@ -79,6 +79,40 @@ export function textWidth(font, text, size) {
   return (u / font.upm) * size;
 }
 
+// Extra caption settings. A style that uses none of them is drawn exactly as before.
+export const CAPTION_EXTRAS = { box: "", boxColor: "#FF3B30", boxOpacity: 1, glow: 0, glowColor: "#00E5FF", grow: 1, spacing: 0, keyFont: "", keyScale: 1, autoKey: false, move: "" };
+export const richCaption = (st) => !!(st.box || st.glow > 0 || (st.grow || 1) !== 1 || st.spacing || st.keyFont || (st.keyScale || 1) !== 1 || st.move);
+const wordFont = (w, st, fonts) => { const k = w.emph && st.keyFont && fonts?.[st.keyFont] ? st.keyFont : st.font; return { name: k, font: fonts?.[k], size: st.size * (w.emph ? st.keyScale || 1 : 1) }; };
+const wordWidth = (w, st, fonts) => { const f = wordFont(w, st, fonts); return textWidth(f.font, w.text, f.size) + (st.spacing || 0) * [...w.text].length; };
+const wordGap = (st, fonts) => textWidth(fonts?.[st.font], " ", st.size) + (st.spacing || 0) + (st.box === "word" ? st.size * 0.14 : 0) + st.size * 1.2 * ((st.grow || 1) - 1);
+
+// Everything needed to draw one caption at time t, in canvas pixels. The panel and the export both draw from this.
+export function captionDraw(g, st, fonts, canvas, t) {
+  const { w: W, h: H, fps } = canvas, q = (x) => Math.round(x * fps) / fps, S = st.size, base0 = fonts?.[st.font], cap = (base0?.cap || 0.7) * S, up = S * (st.box ? 0.24 : 0), down = st.box ? S * (st.uppercase ? 0.24 : 0.32) : 0, line = st.box ? cap + up + down + S * 0.1 : S * 1.14;
+  let on = 0; g.words.forEach((w, i) => { if (i && t >= q(w.t0) - EPS) on = i; });
+  const since = t - g.start, k = clamp(since / 0.14, 0, 1), ease = 1 - (1 - k) ** 2, pop = st.pop ? 0.88 + 0.12 * clamp(since / 0.09, 0, 1) : 1, dy = st.move === "rise" ? (1 - ease) * S * 0.5 : 0, all = st.move === "rise" || st.move === "fade" ? ease : 1, zoom = st.move === "zoom" ? 1.35 - 0.35 * ease : 1;
+  const words = [], boxes = [], gap = wordGap(st, fonts), cy = (g.y ?? st.y) * H, cx = W / 2;
+  g.lines.forEach((l, li) => {
+    const base = cy + (li - (g.lines.length - 1) / 2) * line + cap / 2, ws = l.map((w) => wordWidth(w, st, fonts)), total = ws.reduce((a, b) => a + b, 0) + gap * (l.length - 1); let x = cx - total / 2;
+    if (st.box === "line") boxes.push({ x: x - S * 0.32, y: base - cap - up, w: total + S * 0.64, h: cap + up + down, alpha: (st.boxOpacity ?? 1) * all });
+    l.forEach((w, i) => {
+      const f = wordFont(w, st, fonts), A = (f.font?.winAscent || 1050) / (f.font?.upm || 1000), D = (f.font?.winDescent || 350) / (f.font?.upm || 1000), now = w.n === on, first = w.n === 0 ? g.start : q(w.t0), g1 = now ? 1 + ((st.grow || 1) - 1) * clamp((t - first) / 0.1, 0, 1) : 1;
+      if (st.box === "word" && now) boxes.push({ x: x - S * 0.2, y: base - cap - up, w: ws[i] + S * 0.4, h: cap + up + down, alpha: (st.boxOpacity ?? 1) * all });
+      words.push({ text: w.text, font: f.name, size: f.size, lh: A + D, x: x + ws[i] / 2, y: base - ((A - D) / 2) * f.size, scale: g1, color: w.emph && !(st.box === "word" && now) ? st.emphasis : now ? st.active : st.color, alpha: (st.dim && w.n > on ? (st.dim <= 0.02 ? 0 : st.dim) : 1) * all });
+      x += ws[i] + gap;
+    });
+  });
+  const z = pop * zoom, put = (v, c) => c + (v - c) * z;
+  for (const w of words) { w.x = put(w.x, cx); w.y = put(w.y, cy) + dy; w.scale *= z; }
+  for (const b of boxes) { b.x = put(b.x, cx); b.y = put(b.y, cy) + dy; b.w *= z; b.h *= z; b.r = Math.min(S * 0.18 * z, b.h / 2); }
+  return { words, boxes };
+}
+// Moments when the drawing changes: every frame while something moves, otherwise only at each word.
+export function captionSteps(g, st, fps) {
+  const F = (x) => Math.round(x * fps), a = F(g.start), b = F(g.end), s = new Set([a]), run = (from, dur) => { for (let f = Math.max(a, from); f <= from + Math.ceil(dur * fps) && f < b; f++) s.add(f); };
+  if (st.pop || st.move) run(a, 0.14); g.words.forEach((w, i) => { const f = i ? F(w.t0) : a; if (f < b) { s.add(Math.max(a, f)); if ((st.grow || 1) !== 1) run(f, 0.1); } }); return [...s].sort((x, y) => x - y).map((f, i, l) => [f, l[i + 1] ?? b]);
+}
+
 export function captionGroups(project, words, fonts, hideWindows = [], splits = []) {
   const cap = project.captions;
   if (!cap?.enabled) return [];
@@ -112,6 +146,9 @@ export function captionGroups(project, words, fonts, hideWindows = [], splits = 
   }
   const q = (t) => Math.round(t * fps) / fps;
   const maxW = W * (st.maxWidth || 0.82);
+  const rich = richCaption(st);
+  // With "find key words", a caption without a chosen key word highlights its longest one.
+  if (st.autoKey) for (const x of groups) if (!x.words.some((w) => w.emph)) { const len = (w) => w.text.replace(/[^\p{L}\p{N}]/gu, "").length, best = [...x.words].sort((a, b) => len(b) - len(a))[0]; if (len(best) > 3 && x.words.length > 1) best.emph = true; }
   const font = fonts?.[st.font];
   return groups.map((x, k) => {
     const nextStart = groups[k + 1]?.words[0].t0 ?? Infinity;
@@ -126,9 +163,9 @@ export function captionGroups(project, words, fonts, hideWindows = [], splits = 
     // Explicit line breaks, measured with the real font, so preview and export wrap identically.
     const lines = [[]];
     let width = 0;
-    const space = textWidth(font, " ", st.size);
+    const space = rich ? wordGap(st, fonts) : textWidth(font, " ", st.size);
     for (const w of x.words) {
-      const ww = textWidth(font, w.text, st.size);
+      const ww = rich ? wordWidth(w, st, fonts) : textWidth(font, w.text, st.size);
       if (width && width + space + ww > maxW) { lines.push([]); width = 0; }
       lines[lines.length - 1].push(w); width += (width ? space : 0) + ww;
     }
@@ -164,6 +201,7 @@ export function resolveTimeline(project, transcripts = {}, fonts = {}) {
     .filter((m) => m.end > m.start);
   const words = timelineWords(clips, transcripts);
   const captions = captionGroups(project, words, fonts, graphics.filter((g) => g.hideCaptions).map((g) => [g.start, g.end]), broll.filter((b) => b.mode === "split").map((b) => [b.start, b.end]));
+  if (project.captions?.enabled && Object.keys(fonts).length) for (const f of [project.captions.style.font, project.captions.style.keyFont]) if (f && !fonts[f]) warnings.push(`The caption font "${f}" is not on this computer; add it again or choose another`);
   return { canvas: { w, h, fps }, frames, duration, clips, broll, effects, graphics, sfx, music, words, captions, warnings };
 }
 

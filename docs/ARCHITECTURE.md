@@ -51,3 +51,7 @@ The panel's server listens on `127.0.0.1` only. It refuses other host names, req
 ## Client folders
 
 `clients/<id>/client.json` is the brand; `brand/` and `references/` hold its files (`engine/lib/clients.mjs`). A project stores its `client` id and a small copy of the brand colour and handle, so new text cards are on brand. `brand.apply` is one undoable operation. Removing a client or a file only hides it, because finished edits may still use it.
+
+## Captions
+
+`captionDraw()` in `engine/lib/resolve.mjs` returns the position, size, colour and opacity of every word and box at one moment. The panel turns that into HTML and the export into ASS subtitles, one event per drawing change, so both show the same picture. Styles without a box, glow, growth, spacing, movement or key word font use the older line-by-line path. Built-in fonts are fixed-weight files, because FFmpeg's subtitle renderer uses only the default weight of a variable font.

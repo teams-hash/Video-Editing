@@ -20,7 +20,7 @@ export function composition(proj, g, canvas) {
   if (!fs.existsSync(path.join(dir, "index.html"))) {
     fs.mkdirSync(path.join(dir, "assets"), { recursive: true });
     fs.copyFileSync(GSAP, path.join(dir, "assets/gsap.min.js"));
-    const face = Object.values(fonts()).map((f) => { fs.copyFileSync(path.join(HOME, "assets/fonts", f.file), path.join(dir, "assets", f.file)); return `@font-face{font-family:"${f.family}";src:url("assets/${f.file}")}`; }).join("\n");
+    const face = Object.values(fonts()).filter((f) => src.includes(f.family)).map((f) => { fs.copyFileSync(f.path, path.join(dir, "assets", f.file)); return `@font-face{font-family:"${f.family}";src:url("assets/${f.file}")}`; }).join("\n");
     const json = JSON.stringify(params).replace(/</g, "\\u003c");
     fs.writeFileSync(path.join(dir, "index.html"), `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=${canvas.w}, height=${canvas.h}">
 <script src="assets/gsap.min.js"></script><style>${face}
