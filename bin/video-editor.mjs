@@ -102,7 +102,7 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
       if (ops[i].say) { p.event("say", { label: String(ops[i].say) }); if (!ops[i].op) continue; }
       const { step, state, say: _s, ...op } = ops[i];
       try { const r = p.op(op, { force: flags.force }); say(`✓ ${r.label}${r.note ? ` (${r.note})` : ""}${r.touched?.length ? `  [${r.touched.slice(0, 8).join(" ")}${r.touched.length > 8 ? " …" : ""}]` : ""}`); }
-      catch (e) { notes(p); throw new Error(`Stopped at item ${i + 1} of ${ops.length} (${op.op}): ${e.message}\n${i} item(s) before it were applied and stay in place.`); }
+      catch (e) { if (!(e instanceof S.Paused)) notes(p); else for (const n of p.takeNotes()) console.log(`NOTE FROM THE USER${n.t != null ? ` at ${t(n.t)}` : ""}: ${n.text}`); throw Object.assign(new Error(`Stopped at item ${i + 1} of ${ops.length} (${op.op}): ${e.message}\n${i} item(s) before it were applied and stay in place.`), { paused: e instanceof S.Paused }); }
       if (delay && i < ops.length - 1) await sleep(delay);
     }
     notes(p);
@@ -138,5 +138,5 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
 try { if (!C[cmd]) throw new Error(`Unknown command "${cmd}". Run: video-editor help`); await C[cmd](); }
 catch (e) {
   fs.mkdirSync(path.join(HOME, "logs"), { recursive: true }); fs.appendFileSync(path.join(HOME, "logs/errors.log"), `${new Date().toISOString()} ${process.argv.slice(2).join(" ").slice(0, 400)}\n${e.stack}\n\n`);
-  console.error(`ERROR: ${e.message}`); process.exitCode = e instanceof S.Paused ? 3 : 1;
+  console.error(`ERROR: ${e.message}`); process.exitCode = e instanceof S.Paused || e.paused ? 3 : 1;
 }

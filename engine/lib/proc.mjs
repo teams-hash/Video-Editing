@@ -1,14 +1,22 @@
 import { spawn } from "node:child_process";
+import path from "node:path";
 import { tool } from "./paths.mjs";
 
 export class ToolError extends Error {}
 const live = new Set();
+// npm scripts call "node" and HyperFrames calls "ffmpeg" by name, so children must find our copies on any computer.
+let childPath;
+function childEnv(extra) {
+  const env = { ...process.env, ...extra }, key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") || "PATH";
+  const ff = tool("ffmpeg"); childPath = [path.dirname(process.execPath), ff && path.dirname(ff)].filter(Boolean);
+  env[key] = [...childPath, env[key] || ""].join(path.delimiter); return env;
+}
 export const killAll = () => { for (const c of live) c.kill(); };
 
 export function run(cmd, args, { cwd, env, onLine, onErrLine, input, binary, timeout, signal } = {}) {
   if (!cmd) return Promise.reject(new ToolError(`A required program is missing. Run: video-editor doctor`));
   return new Promise((resolve, reject) => {
-    const c = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, windowsHide: true, signal });
+    const c = spawn(cmd, args, { cwd, env: childEnv(env), windowsHide: true, signal });
     live.add(c);
     const out = []; let err = "", ob = "", eb = "", timer;
     if (timeout) timer = setTimeout(() => { err += `\ntimed out after ${timeout / 1000}s`; c.kill(); }, timeout);
@@ -21,7 +29,7 @@ export function run(cmd, args, { cwd, env, onLine, onErrLine, input, binary, tim
       if (onLine && ob) onLine(ob);
       const b = Buffer.concat(out);
       if (code === 0) resolve({ stdout: binary ? b : b.toString(), stderr: err });
-      else reject(Object.assign(new ToolError(`${cmd.split(/[\\/]/).pop()} exited ${code}: ${err.trim().split(/\r?\n/).slice(-6).join("\n")}`), { code, stderr: err }));
+      else reject(Object.assign(new ToolError(`${cmd.split(/[\\/]/).pop()} exited ${code}: ${err.trim().split(/\r?\n/).filter((l) => !/^npm notice|A complete log/.test(l)).slice(-6).join("\n")}`), { code, stderr: err }));
     });
     if (input != null) c.stdin.write(input);
     c.stdin.on("error", () => {});

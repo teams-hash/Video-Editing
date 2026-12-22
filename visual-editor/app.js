@@ -45,7 +45,7 @@ let S = null, TL = null, lib = null, words = {}, peaks = {}, es = null, srcKey =
 async function openProject(id) { if (id === pid && es) return go("editor"); location.search = "?p=" + encodeURIComponent(id); }
 async function connect() {
   lib = await api("library"); $("#fonts").textContent = Object.values(lib.fonts).map((f) => `@font-face{font-family:"${f.family}";src:url("/fonts/${f.file}");ascent-override:${(f.winAscent / f.upm) * 100}%;descent-override:${(f.winDescent / f.upm) * 100}%;line-gap-override:0%}`).join("");
-  if (!pid) return go("today"); (await api(`log?p=${pid}`)).forEach((e) => addLog(e, true)); go("editor"); home();
+  if (!pid) return go("today"); (await api(`log?p=${pid}`)).forEach((e) => addLog(e, true)); go("editor"); $("#log").scrollTop = 1e9; home();
   es = new EventSource(`/api/events?p=${pid}`); es.onopen = () => { $("#conn").textContent = "live"; $("#conn").classList.add("on"); }; es.onerror = () => { $("#conn").textContent = "reconnecting"; $("#conn").classList.remove("on"); };
   let q = Promise.resolve(); es.addEventListener("state", (m) => { const d = JSON.parse(m.data); q = q.then(() => onState(d)).catch((e) => console.error(e)); });
   es.addEventListener("event", (m) => onEvent(JSON.parse(m.data)));

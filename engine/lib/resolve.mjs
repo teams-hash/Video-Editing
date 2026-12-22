@@ -12,6 +12,8 @@ export function layoutClips(project) {
     const frames = Math.max(1, Math.round(((c.out - c.in) / speed) * fps));
     const r = { ...c, speed, index, f0: f, f1: f + frames, start: f / fps, end: (f + frames) / fps };
     f += frames;
+    // Nothing comes before the first clip, so only a fade in makes sense there.
+    if (!index && r.transition && !["fadeblack", "flash"].includes(r.transition.type)) delete r.transition;
     return r;
   });
 }

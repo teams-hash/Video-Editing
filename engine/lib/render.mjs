@@ -14,7 +14,7 @@ import { composition, renderGraphic } from "./graphics.mjs";
 import { encoderArgs } from "./encoder.mjs";
 import { mix } from "./audio.mjs";
 
-const VERSION = 6;
+const VERSION = 7;
 const XFADE = readJson(path.join(HOME, "config/transitions.json"));
 export const timelineOf = (proj, project = proj.load()) => resolveTimeline(project, proj.transcripts(project), fonts());
 
@@ -35,6 +35,8 @@ function graph(ctx, f0, f1, clip) {
   // One picture layer: source stretch -> exact frame count -> cover-fit crop with zoom.
   const layer = (s, label, { at, frames, speed = 1, rw, rh, z0, za, zb, fx, fy, color }) => {
     if (s.kind !== "image") at = Math.min(at, Math.max(0, s.duration - 0.1)); // past the end: hold the last frame
+    // FFmpeg seeks to the next frame; step back so the frame that is on screen at this moment is used, as in the preview.
+    if (s.kind !== "image" && s.fps) at = Math.max(0, (Math.floor(at * s.fps + 0.02) - 0.25) / s.fps);
     const k = useSrc(s, at, (frames / fps) * speed), hdr = s.hdr && !file(s).includes(".proxy.");
     const V = viewRect(s.w, s.h, rw, rh, z0, fx, fy), q = [];
     if (hdr) q.push("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv");

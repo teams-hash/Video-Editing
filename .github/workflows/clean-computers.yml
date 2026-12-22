@@ -1,0 +1,38 @@
+# Installs on fresh computers with only the operating system on PATH, then runs the whole product.
+name: Clean computers
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install
+        run: env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" LANG=en_US.UTF-8 PATH=/usr/bin:/bin:/usr/sbin:/sbin bash installers/macos/install.sh --no-path
+      - name: Unit and media tests
+        run: env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin runtime/node/bin/node --test tests/*.test.mjs
+      - name: Whole workflow
+        run: env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin runtime/node/bin/node tests/acceptance.mjs --keep "$PWD/accept"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "video-${{ matrix.os }}", path: accept/EXPORTS, if-no-files-found: ignore }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install
+        run: |
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          powershell -NoProfile -ExecutionPolicy Bypass -File installers\windows\install.ps1 -NoPath; exit $LASTEXITCODE
+      - name: Tests and whole workflow
+        run: |
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          .\runtime\node\node.exe --test tests\engine.test.mjs tests\media.test.mjs; if ($LASTEXITCODE) { exit 1 }
+          .\runtime\node\node.exe tests\acceptance.mjs --keep "$PWD\accept"; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: video-windows, path: accept/EXPORTS, if-no-files-found: ignore }
