@@ -55,6 +55,15 @@ Your original is copied to `RAW` and never changed. Finished videos go to `EXPOR
 
 Not built in: telling speakers apart, replacing backgrounds, stabilising shaky footage.
 
+## Change it yourself
+
+When Claude is done, open **Customize** in the panel. Everything you do there is saved, can be undone, and shows in the preview exactly as it will export.
+
+- **Add** b-roll, photo overlays, text cards, effects, transitions, sounds and music. Click to add at the playhead, or drag onto the timeline. You can also drop files in from your computer.
+- **Adjust** by dragging: move and trim on the timeline, place and resize photos on the picture. Click anything to see its settings.
+- **Brand Nat styles:** paste codes such as `H10 C1 X5 S2`. 39 styles apply with one click, some in a simpler form that says what is left out. *Ask Claude* sends the others to Claude as a note. Full names and descriptions appear if you have the `brand-nat-styles` skill.
+- **Your own sounds:** `video-editor config sfxDirs "[\"D:/My sounds\"]"` adds a folder to the Sounds tab without copying it.
+
 ## Guides
 
 - [Install, update, move, uninstall](docs/INSTALL.md)

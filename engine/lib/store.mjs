@@ -38,7 +38,7 @@ export class Project {
   }
 
   // Applies one operation, or fails and changes nothing.
-  op(op, { by = "claude", force = false } = {}) {
+  op(op, { by = process.env.VIDEO_EDITOR_BY || "claude", force = false } = {}) {
     return this.lock(() => {
       if (by === "claude" && !force && this.control.paused)
         throw new Paused("The user pressed Pause in the panel. Stop, read their notes (video-editor notes) and ask what they want.");
@@ -99,7 +99,7 @@ export class Project {
 export function newProjectData(id, name, canvas) {
   return {
     version: 1, id, name, created: new Date().toISOString(), rev: 0, canvas,
-    sources: {}, clips: [], broll: [], graphics: [],
+    sources: {}, clips: [], broll: [], effects: [], graphics: [],
     captions: { enabled: false, style: readJson(path.join(HOME, "config/caption-styles.json"))["bold-pop"], fixes: {}, emphasis: [], hide: [] },
     audio: { voice: { preset: "natural" }, music: [], sfx: [], target: { lufs: -14, tp: -1 } },
     color: { brightness: 0, contrast: 1, saturation: 1, temperature: 6500 },

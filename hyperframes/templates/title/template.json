@@ -1,0 +1,33 @@
+{
+ "note": "Two-line title in several looks",
+ "dur": 3,
+ "params": {
+  "look": {
+   "default": "box",
+   "options": [
+    "box",
+    "two-weight",
+    "sticker",
+    "warm",
+    "scrapbook",
+    "handwritten",
+    "banner"
+   ]
+  },
+  "line1": {
+   "default": "Your hook"
+  },
+  "line2": {
+   "default": ""
+  },
+  "color": {
+   "default": "#FFE100"
+  },
+  "ink": {
+   "default": "#111111"
+  },
+  "y": {
+   "default": 0.2
+  }
+ }
+}

@@ -9,7 +9,9 @@ let childPath;
 function childEnv(extra) {
   const env = { ...process.env, ...extra }, key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") || "PATH";
   const ff = tool("ffmpeg"); childPath = [path.dirname(process.execPath), ff && path.dirname(ff)].filter(Boolean);
-  env[key] = [...childPath, env[key] || ""].join(path.delimiter); return env;
+  env[key] = [...childPath, env[key] || ""].join(path.delimiter);
+  // HyperFrames never runs a program from inside its own folder by name, and ours live there, so it gets the exact paths.
+  if (ff) env.HYPERFRAMES_FFMPEG_PATH = ff; const fp = tool("ffprobe"); if (fp) env.HYPERFRAMES_FFPROBE_PATH = fp; return env;
 }
 export const killAll = () => { for (const c of live) c.kill(); };
 

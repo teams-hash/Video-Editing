@@ -1,0 +1,24 @@
+{
+ "note": "Numbered item with a small counter",
+ "dur": 3,
+ "params": {
+  "series": {
+   "default": ""
+  },
+  "number": {
+   "default": 1
+  },
+  "total": {
+   "default": 5
+  },
+  "label": {
+   "default": "First thing"
+  },
+  "color": {
+   "default": "#FFE100"
+  },
+  "y": {
+   "default": 0.2
+  }
+ }
+}

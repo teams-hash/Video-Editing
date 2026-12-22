@@ -5,7 +5,7 @@ Only things that were actually run are marked as passed.
 ## Run the tests yourself
 
 ```
-npm test             # 11 tests of the edit logic, FFmpeg renders, sync, colour, undo
+npm test             # 13 tests of the edit logic, FFmpeg renders, sync, colour, undo
 npm run acceptance   # the whole product, from raw video to checked export
 ```
 
@@ -28,6 +28,8 @@ npm run acceptance   # the whole product, from raw video to checked export
 | Words in the export are where the timeline says | Passed, 17 ms median | See Actions |
 | Real phone footage, 45 s vertical reel | Passed | Not tested |
 | Panel pages, upload, pause, undo, send back | Passed | Not tested |
+| Customize: add, drag, trim, resize, own sound, style codes, export | Passed, driven with a real mouse in Chrome | Not tested |
+| 11 effects and 4 overlay types look the same in the preview and the export | Passed, 16 moments compared | Not tested |
 | Uninstall keeps videos | Passed | Not tested |
 
 ## Not tested yet

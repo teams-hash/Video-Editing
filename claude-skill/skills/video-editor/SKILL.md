@@ -62,6 +62,9 @@ Write the operations of one plan step to a JSON file and run `ve apply <file>`. 
 | Transition into a clip | `clip.transition {id,type,dur}` |
 | Captions | `caption.on {preset}` · `caption.style {scale:1.2}` · `caption.fix {word,text}` · `caption.emphasis {words:[…]}` |
 | B-roll | `ve import <files>`, then `broll.add {src,word,untilWord or dur,mode:"full"/"split"/"pip"}` |
+| Photo or clip floating on the picture | `broll.add {src,word,dur,mode:"overlay",x,y,w,rotate,frame:"polaroid",anim:"pop"}` (x, y = centre, all 0 to 1) |
+| Effects | `effect.add {type,word,dur,amount}`, or `{type,whole:true}` for a look; `ve library effects` |
+| Brand Nat styles | `style.apply {code:"H10",word}`; `ve library styles` |
 | Animated graphics | `graphic.add {template,params,word,dur}`; `ve library templates` |
 | Sound | `voice.set {preset}` · `music.add {file,gain,duck}` · `sfx.add {file,word,gain}`; `ve library sfx`, `ve library music` |
 
@@ -72,6 +75,14 @@ B-roll: search `ve library broll <words>` and the person's own folders first. Fo
 ## Listen while you work
 
 Every command prints `NOTE FROM THE USER` when they typed something in the panel. Treat it as their instruction and act on it before going on. Exit code 3 or `PAUSED` means they pressed Pause: stop, read `ve notes`, ask what they want. Never use `--force` to get past a pause.
+
+## Brand Nat style codes
+
+"Edit this with H10 C1 X5 S2": run `ve library styles`. Codes marked `ready` are one `style.apply` each (do the S codes last, so sounds land on everything). Codes marked `build` you make yourself: read their description in the person's `brand-nat-styles` skill, then combine graphics, overlays and effects, or write a new template (docs/EXTENDING.md). If a ready code says it is simpler than the guide, tell the person. If you cannot build one properly, say so instead of leaving it out silently.
+
+## After you are done, it is theirs
+
+When you hand over an edit, tell the person they can open **Customize** in the panel to add b-roll, photos, text, effects, sounds, music and styles, drag things on the timeline or the picture, and press Export. They may do this while you work or days later. So always run `ve status` before you touch a project again, build on what they changed, and never redo or remove something they added unless they ask. A note such as "Please build Brand Nat style C9 here" comes from the Ask Claude button.
 
 ## Revisions
 
@@ -94,6 +105,6 @@ Translate the request into the smallest set of operations; never start over. Loo
 
 ## Craft defaults (the person's wishes come first)
 
-Hook in the first 2 seconds. A visual change every 2 to 4 seconds in short video, slower in long. Punch-ins between 1.08 and 1.2. Few transitions: hard cuts for speech, a transition only where the topic turns. Captions away from the mouth and the bottom 20% that apps cover. Music 12 to 18 dB under the voice. Sound effects only on something visible, two or three kinds per video. Never change what the speaker means by cutting.
+Hook in the first 2 seconds. A visual change every 2 to 4 seconds in short video, slower in long. Punch-ins between 1.08 and 1.2. Few transitions: hard cuts for speech, a transition only where the topic turns. Captions away from the mouth and the bottom 20% that apps cover. Music 12 to 18 dB under the voice. Sound effects: the person's own folder (`ve config sfxDirs`) comes first in `ve library sfx`. Use them only on something visible, two or three kinds per video. Never change what the speaker means by cutting.
 
 Limits: speaker identification, background replacement and stabilisation are not built in. Splitting voice from music needs `ve setup --with-stems`.

@@ -1,0 +1,7 @@
+<style>#b{position:absolute;inset:0}#t{position:absolute;left:8%;right:8%;top:50%;font:calc(var(--u)*120)/1.16 "Poppins ExtraBold";text-align:center}#t span{display:inline-block;margin:0 .13em}</style>
+<div id="b"></div><div id="t"></div>
+<!--script-->
+$("#b").style.background=P.background;const w=String(P.text).split(/\s+/).filter(Boolean),big=[...w].sort((a,b)=>b.length-a.length)[0];$("#t").append(...w.map((x)=>{const s=document.createElement("span");s.textContent=x;s.style.color=x===big?P.accent:P.color;return s}));
+let f=parseFloat(getComputedStyle($("#t")).fontSize);while(($("#t").offsetHeight>H*.62||$$("#t span").some((s)=>s.offsetWidth>W*.84))&&f>30){f*=.95;$("#t").style.fontSize=f+"px"}gsap.set("#t",{yPercent:-50});
+tl.fromTo("#b",{opacity:0},{opacity:1,duration:.12},0);$$("#t span").forEach((s,i)=>tl.fromTo(s,{opacity:0,y:40},{opacity:1,y:0,duration:.2,ease:"power3.out"},.08+i*Math.min(.16,(D*.6)/w.length)));
+tl.fromTo("#scene",{opacity:1},{opacity:0,duration:.18,immediateRender:false},D-.2);

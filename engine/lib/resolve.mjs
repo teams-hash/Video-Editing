@@ -157,13 +157,14 @@ export function resolveTimeline(project, transcripts = {}, fonts = {}) {
     return [{ ...it, start, end, displaced: a.displaced }];
   });
   const broll = place(project.broll, "b-roll", true).sort((a, b) => a.start - b.start);
+  const effects = place(project.effects, "effect", true).sort((a, b) => a.start - b.start);
   const graphics = place(project.graphics, "graphic", true).sort((a, b) => a.start - b.start);
   const sfx = place(project.audio?.sfx, "sfx", false).sort((a, b) => a.start - b.start);
   const music = (project.audio?.music || []).map((m) => ({ ...m, start: m.start || 0, end: Math.min(duration, m.dur ? (m.start || 0) + m.dur : duration) }))
     .filter((m) => m.end > m.start);
   const words = timelineWords(clips, transcripts);
   const captions = captionGroups(project, words, fonts, graphics.filter((g) => g.hideCaptions).map((g) => [g.start, g.end]), broll.filter((b) => b.mode === "split").map((b) => [b.start, b.end]));
-  return { canvas: { w, h, fps }, frames, duration, clips, broll, graphics, sfx, music, words, captions, warnings };
+  return { canvas: { w, h, fps }, frames, duration, clips, broll, effects, graphics, sfx, music, words, captions, warnings };
 }
 
 export const matchWord = norm;
@@ -171,6 +172,10 @@ export const matchWord = norm;
 // Where a b-roll item sits on the canvas, in pixels.
 export function brollRect(b, src, W, H) {
   if (b.mode === "split") return { x: 0, y: 0, w: W, h: 2 * Math.round(H / 4) };
+  if (b.mode === "overlay") {
+    const ar = b.frame === "circle" ? 1 : src.h / src.w, w = 2 * Math.round((W * clamp(b.w ?? 0.6, 0.05, 1.5)) / 2), h = 2 * Math.round((w * ar) / 2);
+    return { x: Math.round((b.x ?? 0.5) * W - w / 2), y: Math.round((b.y ?? 0.3) * H - h / 2), w, h };
+  }
   if (b.mode === "pip") {
     const w = 2 * Math.round((W * (W > H ? 0.3 : 0.46)) / 2), h = 2 * Math.round((w * src.h) / src.w / 2);
     return { x: Math.round(clamp((b.x ?? 0.74) * W - w / 2, W * 0.04, W * 0.96 - w)), y: Math.round(clamp((b.y ?? 0.22) * H - h / 2, H * 0.04, H * 0.96 - h)), w, h };
@@ -179,3 +184,48 @@ export function brollRect(b, src, W, H) {
 }
 // In split mode the speaker moves to the lower half: which canvas row ends up in its middle.
 export const splitSpeakerY = (focusY, H) => clamp(focusY * H, H / 4, (H * 3) / 4);
+
+/* ---------- photo and video overlays ---------- */
+export const FRAMES = ["none", "rounded", "polaroid", "border", "circle"];
+export const ANIMS = ["none", "fade", "pop", "slideup", "slidedown", "slideleft", "slideright"];
+export const ANIM_IN = 0.32, ANIM_OUT = 0.2;
+// Border sizes in pixels: left/right/top, then the thicker bottom of a polaroid.
+export const framePad = (b, R) => (b.frame === "polaroid" ? { a: Math.round(R.w * 0.045), b: Math.round(R.w * 0.17) } : b.frame === "border" ? { a: Math.round(R.w * 0.025), b: Math.round(R.w * 0.025) } : { a: 0, b: 0 });
+export const frameRadius = (b, R) => (b.frame === "circle" ? R.w / 2 : b.frame === "rounded" ? R.w * 0.07 : 0);
+// Where an overlay is at a moment: size factor, opacity, and offset in pixels.
+export function overlayAt(b, t, W, H) {
+  const an = b.anim || "pop", p = clamp((t - b.start) / ANIM_IN, 0, 1), q = clamp((b.end - t) / ANIM_OUT, 0, 1), k = p - 1, e = 1 + k * k * k;
+  if (an === "none") return { s: 1, o: 1, dx: 0, dy: 0 };
+  const go = { slideup: [0, 1], slidedown: [0, -1], slideleft: [1, 0], slideright: [-1, 0] }[an];
+  return { s: an === "pop" ? 0.6 + 0.4 * (1 + 2.7 * k * k * k + 1.7 * k * k) : 1, o: Math.min(go ? 1 : p, q), dx: go ? go[0] * (1 - e) * W : 0, dy: go ? go[1] * (1 - e) * H : 0 };
+}
+
+/* ---------- effects: a treatment of the picture for a stretch of time ---------- */
+const mix3 = (m, a) => m.map((v, i) => +((i % 4 === 0 ? 1 : 0) * (1 - a) + v * a).toFixed(4));
+export const EFFECTS = {
+  zoom: { name: "Digital zoom", note: "Fast push into the face, then a hard snap back", dur: 1.2 },
+  push: { name: "Slow push", note: "Drifts closer over the whole stretch", dur: 3 },
+  shake: { name: "Camera shake", note: "For an impact; fades out by itself", dur: 0.5 },
+  flash: { name: "White flash", note: "Camera flash that fades", dur: 0.35 },
+  glitch: { name: "Colour split", note: "Red and blue pull apart", dur: 0.4 },
+  blur: { name: "Blur", note: "Soft picture behind text", dur: 2 },
+  vignette: { name: "Vignette", note: "Darker corners", dur: 4 },
+  letterbox: { name: "Cinema bars", note: "Black bars, top and bottom", dur: 3 },
+  grain: { name: "Film grain", note: "Moving grain", dur: 4 },
+  dim: { name: "Dim", note: "Darkens the picture behind text", dur: 2.5, m: [0.45, 0, 0, 0, 0.45, 0, 0, 0, 0.45] },
+  mono: { name: "Black and white", note: "", dur: 3, m: [0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722] },
+  warm: { name: "Warm grade", note: "", dur: 4, m: [1.1, 0.03, 0, 0.01, 1, 0, 0, 0, 0.84] },
+  cool: { name: "Cool teal grade", note: "", dur: 4, m: [0.86, 0, 0, 0, 0.98, 0.03, 0, 0.05, 1.08] },
+  butter: { name: "Soft sepia", note: "", dur: 4, m: [0.8, 0.24, 0.04, 0.12, 0.84, 0.04, 0.1, 0.18, 0.58] },
+};
+export const effectMatrix = (e) => (EFFECTS[e.type]?.m ? mix3(EFFECTS[e.type].m, e.amount ?? 1) : null);
+// Movement of the whole picture: size factor around a focus point, and a shift in pixels.
+export function effectMotion(e, t, W) {
+  if (t < e.start || t >= e.end) return { z: 1, dx: 0, dy: 0 };
+  const a = e.amount ?? 1, u = t - e.start, p = u / (e.end - e.start);
+  if (e.type === "zoom") { const k = clamp(u / 0.22, 0, 1) - 1; return { z: 1 + 0.45 * a * (1 + k * k * k), dx: 0, dy: 0 }; }
+  if (e.type === "push") return { z: 1 + 0.18 * a * p, dx: 0, dy: 0 };
+  if (e.type === "shake") { const A = W * 0.016 * a * (1 - p); return { z: 1 + 0.05 * a, dx: A * Math.sin(82 * u), dy: A * Math.sin(67 * u + 1) }; }
+  return { z: 1, dx: 0, dy: 0 };
+}
+export const isMotion = (e) => ["zoom", "push", "shake"].includes(e.type);

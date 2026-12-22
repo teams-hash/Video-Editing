@@ -1,0 +1,19 @@
+{
+ "note": "Full-screen sentence that builds word by word",
+ "dur": 3,
+ "hideCaptions": true,
+ "params": {
+  "text": {
+   "default": "Say it one word at a time"
+  },
+  "background": {
+   "default": "#111111"
+  },
+  "color": {
+   "default": "#FFFFFF"
+  },
+  "accent": {
+   "default": "#FFE100"
+  }
+ }
+}

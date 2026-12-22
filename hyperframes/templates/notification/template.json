@@ -1,0 +1,21 @@
+{
+ "note": "A phone notification that slides down",
+ "dur": 2.8,
+ "params": {
+  "title": {
+   "default": "Reminder"
+  },
+  "body": {
+   "default": "Report sent to the team"
+  },
+  "when": {
+   "default": "now"
+  },
+  "color": {
+   "default": "#5B8CFF"
+  },
+  "y": {
+   "default": 0.15
+  }
+ }
+}

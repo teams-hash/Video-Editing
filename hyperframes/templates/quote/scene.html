@@ -1,0 +1,6 @@
+<style>#q{position:absolute;left:50%;width:84%;text-align:center;color:#fff;text-shadow:0 calc(var(--u)*4) calc(var(--u)*24) #000b}#x{font:calc(var(--u)*88)/1.12 "Instrument Serif Italic"}#x i{font-style:normal;opacity:0}#b{font:calc(var(--u)*36)/1.8 "Poppins SemiBold"}</style>
+<div id="q"><div id="x"></div><div id="b"></div></div>
+<!--script-->
+$("#x").replaceChildren(...[..."\u201c"+P.text+"\u201d"].map((c)=>{const e=document.createElement("i");e.textContent=c;return e}));text("#b",P.by);if($("#b"))$("#b").style.color=P.color;gsap.set("#q",{xPercent:-50,yPercent:-50,top:P.y*100+"%"});
+const L=$$("#x i"),s=Math.min(.045,(D*.55)/L.length);L.forEach((e,i)=>tl.set(e,{opacity:1},.05+i*s));if($("#b"))tl.fromTo("#b",{opacity:0},{opacity:1,duration:.25},.1+L.length*s);
+tl.fromTo("#scene",{opacity:1},{opacity:0,duration:.18,immediateRender:false},D-.2);

@@ -1,0 +1,6 @@
+<style>#q{position:absolute;left:50%;width:84%;text-align:center;color:#fff;text-shadow:0 calc(var(--u)*4) calc(var(--u)*22) #000b}#s{font:calc(var(--u)*44)/1.4 "Poppins SemiBold"}#n{display:inline-block;font:calc(var(--u)*34)/1.6 "Poppins SemiBold";background:#111c;border-radius:99px;padding:0 calc(var(--u)*24);font-variant-numeric:tabular-nums}#l{font:calc(var(--u)*104)/1.2 "Poppins ExtraBold"}</style>
+<div id="q"><div id="s"></div><div id="n"></div><div id="l"></div></div>
+<!--script-->
+const z=(x)=>String(x).padStart(2,"0");text("#s",P.series);text("#n",z(P.number)+"/"+z(P.total));text("#l",P.label);const l=$("#l");l.style.color=P.color;let f=parseFloat(getComputedStyle(l).fontSize);while(l.scrollHeight>f*2.6&&f>36){f*=.95;l.style.fontSize=f+"px"}gsap.set("#q",{xPercent:-50,yPercent:-50,top:P.y*100+"%"});
+tl.fromTo("#n",{opacity:0,y:14},{opacity:1,y:0,duration:.22},0);tl.fromTo("#l",{opacity:0,scale:.8},{opacity:1,scale:1,duration:.32,ease:"back.out(1.7)"},.08);
+tl.fromTo("#scene",{opacity:1},{opacity:0,duration:.18,immediateRender:false},D-.2);

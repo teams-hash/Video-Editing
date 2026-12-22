@@ -24,7 +24,7 @@ export async function describe(file) {
   const rot = Math.abs(+(v?.side_data_list?.find((d) => d.rotation != null)?.rotation ?? v?.tags?.rotate ?? 0));
   if (rot % 180 === 90) [w, h] = [h, w];
   const [n, d] = (v?.avg_frame_rate || "0/1").split("/").map(Number);
-  return { kind: image ? "image" : v ? "video" : "audio", duration: image ? 3600 : +(+(v?.duration ?? j.format.duration ?? 0)).toFixed(4) || +j.format.duration, w, h, fps: d ? +(n / d).toFixed(3) : 0, codec: v?.codec_name, hasAudio: !!a, hdr: ["smpte2084", "arib-std-b67"].includes(v?.color_transfer) };
+  return { kind: image ? "image" : v ? "video" : "audio", duration: image ? 3600 : +(+(v?.duration ?? j.format.duration ?? 0)).toFixed(4) || +j.format.duration, w, h, fps: d ? +(n / d).toFixed(3) : 0, codec: v?.codec_name, ...(image && /rgba|bgra|argb|abgr|ya\d|yuva|gbrap|pal8/.test(v?.pix_fmt || "") && { alpha: true }), hasAudio: !!a, hdr: ["smpte2084", "arib-std-b67"].includes(v?.color_transfer) };
 }
 
 // Energy per 20 ms from 16 kHz mono PCM. Gate is relative to this recording, so quiet voices are not cut.
@@ -89,7 +89,9 @@ export async function analyze(proj, src, file, { log = () => {}, transcribe = tr
   const an = readJson(A(`${src.id}.json`), {}), save = () => writeJson(A(`${src.id}.json`), an);
   const say = (label, p) => log("status", { label, progress: p, src: src.id });
   if (src.kind === "image") {
-    await ffmpeg(["-i", file, "-vf", "scale='min(1280,iw)':-2", "-frames:v", "1", path.join(cache, `${src.id}.proxy.jpg`)]); an.proxy = `${src.id}.proxy.jpg`; save(); return an;
+    const ext = src.alpha ? "png" : "jpg", px = path.join(cache, `${src.id}.proxy.${ext}`); await ffmpeg(["-i", file, "-vf", "scale='min(1280,iw)':-2", "-frames:v", "1", "-update", "1", px]); an.proxy = `${src.id}.proxy.${ext}`;
+    // Phone photos are often stored sideways; the decoded picture tells the truth.
+    const v = (await probe(px)).streams[0]; if (v.width > v.height !== src.w > src.h && src.w !== src.h) [src.w, src.h] = [src.h, src.w]; save(); return an;
   }
   const jobs = [];
   if (src.kind === "video" && !an.proxy) jobs.push((async () => {

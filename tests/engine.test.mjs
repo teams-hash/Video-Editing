@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyOp } from "../engine/lib/ops.mjs";
-import { resolveTimeline, viewRect, anchorToTime, layoutClips } from "../engine/lib/resolve.mjs";
+import { resolveTimeline, viewRect, anchorToTime, layoutClips, overlayAt } from "../engine/lib/resolve.mjs";
+import { STYLES } from "../engine/lib/styles.mjs";
 import { newProjectData } from "../engine/lib/store.mjs";
 import { opContext, fonts } from "../engine/lib/library.mjs";
 import { toAss } from "../engine/lib/captions.mjs";
@@ -41,3 +42,15 @@ test("captions fit the width, never overlap, and keep up with fixes", () => {
   r.captions.forEach((c, i) => i && assert.ok(c.start >= r.captions[i - 1].end - 1e-9)); const a = toAss(r, p.captions.style, fonts().Anton, 0, r.duration); assert.match(a, /UNO/); assert.equal(toAss({ ...r, captions: [] }, p.captions.style, fonts().Anton, 0, 1), null);
 });
 test("the crop window always stays inside the picture", () => { for (const z of [1, 1.3, 3]) for (const f of [0, 0.5, 1]) { const v = viewRect(1920, 1080, 1080, 1920, z, f, f); assert.ok(v.x >= 0 && v.y >= 0 && v.x + v.w <= 1920.001 && v.y + v.h <= 1080.001); assert.ok(Math.abs(v.w / v.h - 1080 / 1920) < 1e-6); } });
+test("overlays and effects: placed, bounded, editable, and the preview maths settles", () => {
+  const p = go(fresh(), { op: "broll.add", src: "cut", mode: "overlay", at: 1, dur: 2, frame: "polaroid", rotate: -5, w: 0.5, anim: "pop" }, { op: "effect.add", type: "zoom", at: 2, dur: 1 }, { op: "effect.add", type: "warm", whole: true }), r = R(p), b = r.broll[0];
+  assert.equal(b.mode, "overlay"); assert.deepEqual(overlayAt(b, 2, 1080, 1920), { s: 1, o: 1, dx: 0, dy: 0 }); assert.ok(overlayAt(b, b.start, 1080, 1920).o === 0);
+  assert.ok(r.effects.every((e) => e.end <= r.duration + 1e-6)); assert.ok(r.effects.some((e) => e.start === 0 && Math.abs(e.end - r.duration) < 0.04), "a whole-video look covers everything");
+  go(p, { op: "broll.update", id: b.id, x: 0.2, y: 0.4, w: 0.3 }, { op: "effect.update", id: "e1", amount: 0.5 }, { op: "effect.remove", id: "e2" }); assert.equal(R(p).broll[0].x, 0.2); assert.equal(R(p).effects.length, 1);
+  for (const o of [{ op: "effect.add", type: "sparkle", at: 1 }, { op: "broll.update", id: b.id, frame: "hexagon" }, { op: "broll.update", id: b.id, w: "big" }]) assert.throws(() => applyOp(structuredClone(p), o, ctx));
+});
+test("every one-click style applies, and a new opening title replaces the old one", () => {
+  for (const [code, s] of Object.entries(STYLES)) { const p = go(fresh(), { op: "clip.split", at: 5 }, { op: "graphic.add", template: "keyword", params: { text: "Hi" }, at: 3, dur: 1 }); go(p, { op: "style.apply", code, at: 4, ...(s.media && { src: "cut" }) }); R(p); }
+  const p = go(fresh(), { op: "style.apply", code: "H10" }, { op: "style.apply", code: "H5" }, { op: "style.apply", code: "G5" }, { op: "style.apply", code: "G1" }); assert.deepEqual(p.graphics.map((g) => g.params.look), ["box"]); assert.ok(!p.effects.some((e) => e.type === "butter"));
+  assert.throws(() => applyOp(fresh(), { op: "style.apply", code: "C9" }, ctx), /needs Claude/); assert.throws(() => applyOp(fresh(), { op: "style.apply", code: "V18" }, ctx), /photo or clip/);
+});

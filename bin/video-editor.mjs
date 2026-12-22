@@ -24,7 +24,7 @@ Start       new <video> [--name N] [--aspect 9:16] [--no-copy] · import <file..
 Look        transcript [--words] · status · show · frame <seconds> [--out f.jpg] · sheet [--n 12] · ops
 Plan        plan <file.json|-> · step <n> doing|done|skipped
 Edit        op '<json>' · apply <file.json|-> [--delay ms] · undo · redo
-Listen      notes · wait [--seconds 600] · library sfx|music|broll|templates|captions|voices [search words]
+Listen      notes · wait [--seconds 600] · library sfx|music|broll|styles|effects|templates|captions|voices [search words]
 Finish      render [--draft] [--preset reels|youtube|small] · check <file> · stems <source> · clean [--all]
 Panel       panel · stop
 
@@ -78,7 +78,7 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
     const p = open(), j = p.load(), tl = await timeline(p); if (flags.json) return console.log(JSON.stringify({ project: j, timeline: { ...tl, words: undefined } }, null, 1));
     console.log(`${j.name} [${j.id}] revision ${j.rev} · ${t(tl.duration)} · ${j.canvas.w}x${j.canvas.h}@${j.canvas.fps}`);
     const T = p.transcripts(); for (const c of tl.clips) { const w = tl.words.filter((x) => x.clip === c.id); console.log(`${c.id.padEnd(4)} ${t(c.start)}–${t(c.end)}  ${c.src} ${c.in.toFixed(2)}–${c.out.toFixed(2)}${c.speed !== 1 ? ` ${c.speed}x` : ""}${c.zoom ? ` zoom ${c.zoom.from}${c.zoom.to !== c.zoom.from ? "→" + c.zoom.to : ""}` : ""}${c.transition ? ` ⟵${c.transition.type}` : ""}  ${w.length ? `[${w[0].i}-${w.at(-1).i}] ` : ""}${w.map((x) => x.text).join(" ").slice(0, 70)}`); }
-    for (const [k, l] of [["b-roll", tl.broll], ["graphic", tl.graphics], ["sfx", tl.sfx], ["music", tl.music]]) for (const x of l) console.log(`${k.padEnd(8)} ${x.id.padEnd(4)} ${t(x.start)}${x.end > x.start ? `–${t(x.end)}` : ""}  ${x.src || x.template || path.basename(x.file)} ${x.params ? JSON.stringify(x.params) : ""}${x.gain != null ? `${x.gain} dB` : ""}`);
+    for (const [k, l] of [["b-roll", tl.broll], ["effect", tl.effects], ["graphic", tl.graphics], ["sfx", tl.sfx], ["music", tl.music]]) for (const x of l) console.log(`${k.padEnd(8)} ${x.id.padEnd(4)} ${t(x.start)}${x.end > x.start ? `–${t(x.end)}` : ""}  ${x.src || x.template || x.type || path.basename(x.file)} ${x.params ? JSON.stringify(x.params) : ""}${x.gain != null ? `${x.gain} dB` : ""}`);
     console.log(`captions ${j.captions.enabled ? `on: ${j.captions.style.font} ${j.captions.style.size}px, ${tl.captions.length} groups` : "off"} · voice ${j.audio.voice.preset} · ${j.audio.target.lufs} LUFS`); tl.warnings.forEach((w) => console.log(`! ${w}`)); notes(p);
   },
   async ops() { const { OPS } = await import("../engine/lib/ops.mjs"); for (const [k, v] of Object.entries(OPS)) if (k !== "source.add") console.log(`${k.padEnd(16)} ${v.help}`); },
@@ -113,6 +113,8 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
   async wait() { const p = open(), end = Date.now() + (+flags.seconds || 600) * 1000; while (Date.now() < end) { if (readJson(p.p("notes.json"), []).some((n) => !n.read)) return notes(p); await sleep(400); } say("No notes yet."); },
   async library() {
     const L = await import("../engine/lib/library.mjs"), k = pos.shift() || "sfx", q = pos.join(" ");
+    if (k === "styles") { for (const s of L.styles()) console.log(`${s.code.padEnd(4)} ${s.ready ? "ready " : "build "} ${s.name}${s.near ? ` (${s.near})` : ""}${s.media ? " [needs src]" : ""}`); return; }
+    if (k === "effects") { const { EFFECTS } = await import("../engine/lib/resolve.mjs"); for (const [n, e] of Object.entries(EFFECTS)) console.log(`${n.padEnd(10)} ${e.name}. ${e.note}`); return; }
     if (["templates", "voices", "captions"].includes(k)) { const o = { templates: L.templates, voices: L.voicePresets, captions: L.captionStyles }[k](); for (const [n, v] of Object.entries(o)) console.log(`${n.padEnd(14)} ${v.note || ""} ${v.params ? JSON.stringify(Object.fromEntries(Object.entries(v.params).map(([a, b]) => [a, b.default]))) : k === "captions" ? `${v.font}, ${v.size}px` : ""}`); return; }
     const r = q ? L.search(k, q) : L.list(k); console.log(r.slice(0, 60).map((f) => path.relative(HOME, f).startsWith("..") ? f : path.relative(HOME, f)).join("\n") || "Nothing found");
   },

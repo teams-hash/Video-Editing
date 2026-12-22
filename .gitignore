@@ -16,3 +16,4 @@ dist/
 !/assets/**/README.md
 .env*
 *.part
+/assets/sound-effects/mine/

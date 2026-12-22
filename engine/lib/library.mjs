@@ -1,7 +1,9 @@
 // Fonts, presets, templates, sounds, music and b-roll that the engine can use.
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { HOME, config, readJson } from "./paths.mjs";
+import { STYLES } from "./styles.mjs";
 
 export const AUDIO_EXT = /\.(wav|mp3|m4a|flac|ogg|aac)$/i;
 export const VIDEO_EXT = /\.(mp4|mov|mkv|webm|m4v|avi|mts|m2ts)$/i;
@@ -44,6 +46,7 @@ export function readFont(file) {
       break;
     }
   }
+  if (b.readUInt16BE(t.head + 44) & 2 && !/italic/i.test(family)) family += " Italic";
   // libass sizes text by (winAscent + winDescent); CSS sizes by the em. This converts CSS px to libass size.
   return { family, file: path.basename(file), upm, winAscent: winA, winDescent: winD, assScale: (winA + winD) / upm, adv };
 }
@@ -63,7 +66,7 @@ export function templates() {
 }
 const dirs = (kind) => {
   const c = config();
-  return { sfx: [path.join(HOME, "assets/sound-effects"), ...c.sfxDirs], music: [path.join(HOME, "assets/music"), ...c.musicDirs], broll: [path.join(HOME, "assets/broll"), ...c.brollDirs] }[kind];
+  return { sfx: [...c.sfxDirs, path.join(HOME, "assets/sound-effects")], music: [path.join(HOME, "assets/music"), ...c.musicDirs], broll: [path.join(HOME, "assets/broll"), ...c.brollDirs] }[kind];
 };
 export const list = (kind) => dirs(kind).flatMap((d) => walk(d, kind === "broll" ? new RegExp(`${VIDEO_EXT.source}|${IMAGE_EXT.source}`, "i") : AUDIO_EXT));
 export function asset(ref, kind) {
@@ -82,4 +85,25 @@ export function search(kind, query) {
   return list(kind).map((f) => ({ f, s: q.filter((w) => path.relative(HOME, f).toLowerCase().split(/[\\/]/).slice(-2).join(" ").includes(w)).length }))
     .filter((x) => x.s).sort((a, b) => b.s - a.s).map((x) => x.f);
 }
-export const opContext = () => ({ fonts: fonts(), captionStyles: captionStyles(), voicePresets: voicePresets(), templates: templates(), asset });
+export const opContext = () => ({ fonts: fonts(), captionStyles: captionStyles(), voicePresets: voicePresets(), templates: templates(), asset, sound, music: () => list("music")[0] });
+
+// Sounds sorted by what they are for, from their file and folder names.
+const KINDS = [["Whoosh", /whoosh|woosh|swish|swoosh|swipe|whip|air-out/], ["Riser", /riser|uplifter|build ?up|reverse/], ["Hit", /impact|\bhit|boom|punch|kick|slam|explosion|\blfe|drum/], ["Pop and click", /pop|click|button|switch|tick|snap|relay|lock|waterdrop/], ["Ding and notify", /ding|bell|notif|message|correct|confirm|chime|idea|beep/], ["Camera", /camera|shutter|slr|nikon|pentax|film/], ["Typing", /typ(e|ing)|keyboard|key|teclado/], ["Money", /cash|coin|money|register|cha.?ching|banknote/], ["Glitch", /glitch|static|laser|sci fi|electric|taser|stun/], ["Paper", /paper|page|pamphlet|magazine|pencil|writing|pen |penclick|scissors/]];
+export const soundKind = (f) => { const n = f.replace(/\\/g, "/").split("/").slice(-2).join(" ").toLowerCase(); return (KINDS.find(([, r]) => r.test(n.replace("sfx producer", ""))) || ["Other"])[0]; };
+export const nice = (f) => path.parse(f).name.replace(/^ES_|\s*-\s*SFX Producer|\s*\(?\s*\d+ ?kbps( cbr)?\s*\)?|-?\d{4,}$/gi, "").replace(/[_-]+/g, " ").trim();
+// First choice for each job: names in the person's own pack, then the sounds setup makes.
+const PICK = { whoosh: ["fast-whoosh-118248", "Fast Whoosh Sound Effect (320 kbps)", "whoosh-fast"], pop: ["pop", "Bjorn Lynne - Shenanigans - Bubble Pop"], hit: ["Cinematic Hit Bass (title)", "Hit Impact", "impact-deep"], shutter: ["Camera Shutter", "click"], notify: ["Notification 1", "ding"], type: ["digital_typing", "tick"], count: ["Unrealsfx - Motion Video - Digital Beeping Calculating", "riser-short"], tick: ["Soothing Waterdrop Click", "tick"], click: ["Button_Click", "click"], glitch: ["glitch 1", "swipe"] };
+export function sound(kind) { const all = list("sfx"), name = (f) => path.parse(f).name.toLowerCase(); for (const n of PICK[kind] || []) { const f = all.find((x) => name(x) === n.toLowerCase()); if (f) return f; } return null; }
+
+// The person's own Brand Nat guide, when its skill is installed, gives names and descriptions. It is not part of this repository.
+export const guideDir = () => [config().styleGuide, path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "skills/brand-nat-styles")].filter(Boolean).find((d) => fs.existsSync(path.join(d, "styles.md")));
+export function styles() {
+  const out = [], seen = new Set(), dir = guideDir(); let group = "";
+  if (dir) for (const l of fs.readFileSync(path.join(dir, "styles.md"), "utf8").split(/\r?\n/)) {
+    const h = /^## (\w) . (.+)$/.exec(l), m = /^- \*\*([A-Z]\d+) ([^*]+)\*\*:?\s*(.*)$/.exec(l); if (h) group = h[2];
+    if (m) { seen.add(m[1]); out.push({ code: m[1], name: m[2], note: m[3], group }); }
+  }
+  const G = { H: "Hook", C: "Captions", L: "Layout", P: "Proof", V: "Visual beats", X: "Signature effects", M: "Motion + pace", S: "Sound", G: "Colour + finish" };
+  for (const [code, s] of Object.entries(STYLES)) if (!seen.has(code)) out.push({ code, name: s.name, note: "", group: G[code[0]] });
+  return out.map((x) => { const s = STYLES[x.code]; return { ...x, ready: !!s, ...(s && { fields: s.fields || [], media: !!s.media, near: s.near }) }; });
+}

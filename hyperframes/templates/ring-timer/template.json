@@ -1,0 +1,18 @@
+{
+ "note": "Ring timer that counts up to a number",
+ "dur": 2.4,
+ "params": {
+  "value": {
+   "default": 30
+  },
+  "label": {
+   "default": "seconds"
+  },
+  "color": {
+   "default": "#FFE100"
+  },
+  "y": {
+   "default": 0.27
+  }
+ }
+}

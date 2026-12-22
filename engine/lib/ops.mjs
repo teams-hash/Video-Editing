@@ -1,5 +1,6 @@
 // Every edit is one of these operations. Pure functions on the project data: no files, no rendering.
-import { layoutClips, anchorToTime, timeToAnchor, matchWord, clamp } from "./resolve.mjs";
+import { layoutClips, anchorToTime, timeToAnchor, matchWord, clamp, FRAMES, ANIMS, EFFECTS } from "./resolve.mjs";
+import { STYLES } from "./styles.mjs";
 
 const need = (v, msg) => { if (v === undefined || v === null || v === "") throw new Error(msg); return v; };
 const num = (v, name) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(`${name} must be a number`); return n; };
@@ -194,19 +195,43 @@ export const OPS = {
     p.clips.forEach((c, i) => { const z = lv[i % lv.length]; c.zoom = { ...c.zoom, from: z, to: z, ...(a.y != null && { y: a.y }) }; });
     return { label: `Alternating framing ${lv.join(" / ")}`, touched: p.clips.map((c) => c.id) };
   } },
-  "broll.add": { help: "{src, word|at|srcT, dur|untilWord, in?, mode?=full|split|pip, fade?, zoom?} cover the speaker with a source", run(p, a, ctx) {
+  "broll.add": { help: "{src, word|at|srcT, dur|untilWord, in?, mode?=full|split|pip|overlay, fade?, zoom?} cover the speaker; overlay floats a photo or clip: {x,y,w: 0..1, rotate, frame: none|rounded|polaroid|border|circle, anim: none|fade|pop|slideup|slidedown|slideleft|slideright, opacity}", run(p, a, ctx) {
     const S = p.sources[need(a.src, "src")]; if (!S) throw new Error(`Import "${a.src}" first (video-editor import <file>)`);
     const { src: brollSrc, ...where } = a; where.src = a.on;
     const anchor = anchorFrom(p, where, ctx), dur = durFrom(p, where, anchor, ctx, 2.5), mode = a.mode || "full";
-    if (!["full", "split", "pip"].includes(mode)) throw new Error("mode must be full, split or pip");
+    checkLook({ ...a, mode });
     const inn = num(a.in ?? 0, "in");
     if (S.kind === "video" && inn + dur > S.duration + 0.05) throw new Error(`${S.name} has ${secs(S.duration - inn)} left after in=${inn}; asked for ${secs(dur)}`);
-    const b = { id: uid(p.broll, "b"), src: brollSrc, anchor, in: inn, dur, mode, fade: num(a.fade ?? 0, "fade"), zoom: { from: a.zoom?.from ?? 1, to: a.zoom?.to ?? (S.kind === "image" ? 1.08 : 1) }, ...(a.x != null && { x: a.x }), ...(a.y != null && { y: a.y }) };
+    const b = { id: uid(p.broll, "b"), src: brollSrc, anchor, in: inn, dur, mode, fade: num(a.fade ?? 0, "fade"), zoom: { from: a.zoom?.from ?? 1, to: a.zoom?.to ?? (S.kind === "image" ? 1.08 : 1) }, ...(a.x != null && { x: a.x }), ...(a.y != null && { y: a.y }), ...(mode === "overlay" && { x: a.x ?? 0.5, y: a.y ?? 0.3, w: a.w ?? (S.h > S.w ? 0.42 : 0.62), rotate: a.rotate ?? 0, frame: a.frame ?? (S.alpha ? "none" : "rounded"), anim: a.anim ?? "pop", opacity: a.opacity ?? 1 }) };
     p.broll.push(b);
-    return { label: `B-roll ${S.name} for ${secs(dur)}`, touched: [b.id], note: a.why };
+    return { label: `${mode === "overlay" ? "Overlay" : "B-roll"} ${S.name} for ${secs(dur)}`, touched: [b.id], note: a.why };
   } },
-  "broll.update": { help: "{id, dur?, in?, mode?, fade?, word|at|srcT?}", run: (p, a, ctx) => update(p, p.broll, a, ctx, "b-roll", ["dur", "in", "mode", "fade", "zoom", "x", "y", "src"]) },
+  "broll.update": { help: "{id, dur?, in?, mode?, fade?, x?, y?, w?, rotate?, frame?, anim?, opacity?, word|at|srcT?}", run(p, a, ctx) {
+    const b = get(p.broll, a.id, "b-roll"), S = p.sources[a.src || b.src], n = { ...b, ...a }; checkLook(n);
+    if (S?.kind === "video" && num(n.in ?? 0, "in") + num(n.dur, "dur") > S.duration + 0.05) throw new Error(`${S.name} is only ${secs(S.duration)} long`);
+    return update(p, p.broll, a, ctx, "b-roll", ["dur", "in", "mode", "fade", "zoom", "x", "y", "src", "w", "rotate", "frame", "anim", "opacity"]);
+  } },
   "broll.remove": { help: "{id}", run: (p, a) => remove(p.broll, a.id, "b-roll") },
+  "effect.add": { help: `{type, word|at|srcT, dur?|untilWord, amount?=1 (0..2)} or {type, whole:true} types: ${Object.keys(EFFECTS).join(", ")}`, run(p, a, ctx) {
+    const E = EFFECTS[a.type]; if (!E) throw new Error(`type must be one of ${Object.keys(EFFECTS).join(", ")}`);
+    const anchor = a.whole ? { abs: 0 } : anchorFrom(p, a, ctx), list = (p.effects ??= []), e = { id: uid(list, "e"), type: a.type, anchor, dur: a.whole ? 3600 : durFrom(p, a, anchor, ctx, E.dur), amount: clamp(num(a.amount ?? 1, "amount"), 0, 2) };
+    list.push(e); return { label: `Effect: ${E.name}`, touched: [e.id] };
+  } },
+  "effect.update": { help: "{id, amount?, dur?, type?, word|at|srcT?}", run(p, a, ctx) { if (a.type && !EFFECTS[a.type]) throw new Error("Unknown effect"); if (a.amount != null) a = { ...a, amount: clamp(num(a.amount, "amount"), 0, 2) }; return update(p, (p.effects ??= []), a, ctx, "effect", ["type", "amount", "dur"]); } },
+  "effect.remove": { help: "{id}", run: (p, a) => remove((p.effects ??= []), a.id, "effect") },
+  "style.apply": { help: "{code, word|at?, text?, text2?, src?} a Brand Nat style by its code, such as H10; see: video-editor library styles", run(p, a, ctx) {
+    const code = String(need(a.code, "code")).toUpperCase(), st = STYLES[code]; if (!st) throw new Error(`${code} needs Claude to build it by hand. Ready to apply: ${Object.keys(STYLES).join(", ")}`);
+    if (st.media && !a.src) throw new Error(`${code} needs a photo or clip: add src`);
+    const S0 = p.sources[a.src]; if (st.media && !S0) throw new Error(`Import "${a.src}" first`);
+    const tl = (list) => (list || []).map((x) => ({ ...x, start: anchorToTime(layoutClips(p), x.anchor)?.t })).filter((x) => x.start != null);
+    const T = total(p), at = a.word != null || a.at != null || a.srcT != null ? anchorToTime(layoutClips(p), anchorFrom(p, { ...a, src: a.on }, ctx)).t : 0, touched = [];
+    // A new opening title or colour look takes the place of the old one instead of piling on top.
+    if (code[0] === "H") p.graphics = p.graphics.filter((g) => !(["title", "hook-title"].includes(g.template) && g.params?.look !== "banner" && (anchorToTime(layoutClips(p), g.anchor)?.t ?? 9) < at + 1 && (anchorToTime(layoutClips(p), g.anchor)?.t ?? 9) > at - 3));
+    if (code[0] === "G") p.effects = (p.effects || []).filter((e) => e.dur < 3600);
+    const L = layoutClips(p), said = L.flatMap((c) => (ctx.transcripts[c.src] || []).filter((w) => (w.s + w.e) / 2 >= c.in && (w.s + w.e) / 2 < c.out).map((w) => ({ w: w.w, i: w.i, src: c.src, t: c.start + (w.s - c.in) / c.speed, e: c.start + (w.e - c.in) / c.speed })));
+    for (const op of st.ops({ p, at, T, a, said, left: Math.max(0.3, T - at), clips: L, fit: (d) => Math.max(0.2, Math.min(d, T - at, S0?.kind === "video" ? S0.duration : Infinity)), items: { graphics: tl(p.graphics), broll: tl(p.broll), effects: tl(p.effects), sfx: tl(p.audio.sfx) }, sound: (k) => ctx.sound?.(k), music: () => ctx.music?.() })) if (op) touched.push(...(OPS[op.op].run(p, op, ctx).touched || []));
+    return { label: `${code} ${st.name}`, touched };
+  } },
   "graphic.add": { help: "{template, params, word|at|srcT, dur|untilWord, hideCaptions?} animated HyperFrames overlay", run(p, a, ctx) {
     const tpl = ctx.templates?.[a.template]; if (ctx.templates && !tpl) throw new Error(`No template "${a.template}". Have: ${Object.keys(ctx.templates).join(", ")}`);
     const anchor = anchorFrom(p, a, ctx);
@@ -255,7 +280,7 @@ export const OPS = {
     const s = { id: uid(p.audio.sfx, "s"), file: f, anchor: anchorFrom(p, a, ctx), gain: num(a.gain ?? -12, "gain"), offset: num(a.offset ?? 0, "offset") };
     p.audio.sfx.push(s); return { label: `Sound ${f.split(/[\\/]/).pop().replace(/\.\w+$/, "")}`, touched: [s.id] };
   } },
-  "sfx.update": { help: "{id, gain?, offset?, word|at|srcT?}", run: (p, a, ctx) => update(p, p.audio.sfx, a, ctx, "sfx", ["gain", "offset"]) },
+  "sfx.update": { help: "{id, gain?, offset?, file?, word|at|srcT?}", run(p, a, ctx) { if (a.file && ctx.asset) a = { ...a, file: ctx.asset(a.file, "sfx") }; return update(p, p.audio.sfx, a, ctx, "sfx", ["gain", "offset", "file"]); } },
   "sfx.remove": { help: "{id}", run: (p, a) => remove(p.audio.sfx, a.id, "sfx") },
   "voice.set": { help: "{preset} dialogue clean-up: off, natural, broadcast, noisy-room", run(p, a, ctx) {
     if (ctx.voicePresets && !ctx.voicePresets[a.preset]) throw new Error(`No voice preset "${a.preset}". Have: ${Object.keys(ctx.voicePresets).join(", ")}`);
@@ -278,7 +303,15 @@ export const OPS = {
   } },
 };
 
+function checkLook(b) {
+  if (!["full", "split", "pip", "overlay"].includes(b.mode)) throw new Error("mode must be full, split, pip or overlay");
+  if (b.frame && !FRAMES.includes(b.frame)) throw new Error(`frame must be one of ${FRAMES.join(", ")}`);
+  if (b.anim && !ANIMS.includes(b.anim)) throw new Error(`anim must be one of ${ANIMS.join(", ")}`);
+  for (const [k, lo, hi] of [["x", -0.5, 1.5], ["y", -0.5, 1.5], ["w", 0.05, 1.5], ["rotate", -180, 180], ["opacity", 0, 1], ["fade", 0, 5]]) if (b[k] != null && !(num(b[k], k) >= lo && b[k] <= hi)) throw new Error(`${k} must be ${lo} to ${hi}`);
+}
+const NUMERIC = ["dur", "in", "gain", "offset", "start", "duck", "fadeIn", "fadeOut"];
 function update(p, list, a, ctx, kind, keys) {
+  for (const k of NUMERIC) if (keys.includes(k) && a[k] !== undefined && a[k] !== null) { num(a[k], k); if (k === "dur" && a.dur < 0.05) throw new Error("That is too short"); if (["in", "start"].includes(k) && a[k] < 0) throw new Error(`${k} cannot be below 0`); }
   const x = get(list, a.id, kind), did = [];
   if (kind !== "music" && (a.word != null || a.at != null || a.srcT != null)) { x.anchor = anchorFrom(p, { ...a, src: a.on }, ctx); did.push("moved"); }
   for (const k of keys) if (a[k] !== undefined && !(kind === "b-roll" && k === "src" && !p.sources[a.src])) { x[k] = a[k]; did.push(k); }

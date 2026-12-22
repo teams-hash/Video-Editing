@@ -1,0 +1,15 @@
+{
+ "note": "Card that types a keyword to comment",
+ "dur": 3,
+ "params": {
+  "lead": {
+   "default": "Comment"
+  },
+  "keyword": {
+   "default": "GUIDE"
+  },
+  "y": {
+   "default": 0.3
+  }
+ }
+}

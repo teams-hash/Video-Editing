@@ -1,0 +1,18 @@
+{
+ "note": "A quote that types on",
+ "dur": 3,
+ "params": {
+  "text": {
+   "default": "This changed everything"
+  },
+  "by": {
+   "default": ""
+  },
+  "color": {
+   "default": "#FFE100"
+  },
+  "y": {
+   "default": 0.22
+  }
+ }
+}
