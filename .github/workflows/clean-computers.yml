@@ -14,10 +14,10 @@ jobs:
       - name: Unit and media tests
         run: env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin runtime/node/bin/node --test tests/*.test.mjs
       - name: Whole workflow
-        run: env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin runtime/node/bin/node tests/acceptance.mjs --keep "$PWD/accept"
+        run: env -i CI=1 HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin runtime/node/bin/node tests/acceptance.mjs --keep "$PWD/accept"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "video-${{ matrix.os }}", path: accept/EXPORTS, if-no-files-found: ignore }
+        with: { name: "video-${{ matrix.os }}", path: "accept/EXPORTS\nlogs", if-no-files-found: ignore }
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -35,4 +35,4 @@ jobs:
           .\runtime\node\node.exe tests\acceptance.mjs --keep "$PWD\accept"; exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: video-windows, path: accept/EXPORTS, if-no-files-found: ignore }
+        with: { name: video-windows, path: "accept/EXPORTS\nlogs", if-no-files-found: ignore }
