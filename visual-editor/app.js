@@ -1,6 +1,7 @@
 import { resolveTimeline, viewRect, clipZoomAt, brollRect, splitSpeakerY, clamp, overlayAt, framePad, frameRadius, effectMatrix, effectMotion, isMotion, EFFECTS } from "/shared/resolve.mjs";
 import { custom } from "./custom.js";
 import { myLooksPage } from "./looks.js";
+import { clientsPage } from "./clients.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -29,20 +30,27 @@ $("#palette").onclick = () => { const d = document.documentElement.dataset; d.pa
 
 /* ---------- pages ---------- */
 let pid = new URLSearchParams(location.search).get("p"), page = "";
-function go(p) { if (p === "editor" && !pid) p = "today"; page = p; $$(".page").forEach((s) => (s.hidden = s.id !== "p-" + p)); $$(".nav").forEach((b) => b.classList.toggle("on", b.dataset.go === p)); if (p !== "editor") { player.pause(); home(); } else { fit(); layout(); } if (p === "looks") looks(); }
+function go(p) { if (p === "editor" && !pid) p = "today"; page = p; $$(".page").forEach((s) => (s.hidden = s.id !== "p-" + p)); $$(".nav").forEach((b) => b.classList.toggle("on", b.dataset.go === p)); if (p !== "editor") { player.pause(); home(); } else { fit(); layout(); } if (p === "looks") looks(); if (p === "clients") CL.render(); }
 $$("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
 const thumbCss = (e, id, strip, src, t = 1) => { if (!strip) return; const i = Math.min(strip.cols * strip.rows - 1, Math.round(t / strip.step)), c = i % strip.cols, r = Math.floor(i / strip.cols); e.style.backgroundImage = `url("/media/${id}/${encodeURIComponent(strip.file)}")`; e.style.backgroundSize = `${strip.cols * 100}% ${strip.rows * 100}%`; e.style.backgroundPosition = `${(c / Math.max(1, strip.cols - 1)) * 100}% ${(r / Math.max(1, strip.rows - 1)) * 100}%`; e.style.aspectRatio = `${strip.w}/${strip.h}`; };
+let clients = [];
+const projectCard = (p) => { const b = el("button", "", p.name); b.append(el("small", "", `${p.clips} clips · ${p.rendered ? "rendered" : "in progress"} · ${new Date(p.modified).toLocaleDateString()}`)); b.onclick = () => openProject(p.id); return b; };
+// Which client the open edit belongs to.
+function who() { const c = S?.project.client || "", w = $("#who"); w.closest(".whobar").hidden = !S || !clients.length; if (document.activeElement === w) return; w.replaceChildren(...[["", "No client"], ...clients.map((x) => [x.id, x.name])].map(([v, n]) => { const o = el("option", "", n); o.value = v; o.selected = v === c; return o; })); $("#usebrand").hidden = $("#savebrand").hidden = !clients.some((x) => x.id === c); }
 const home = safe(async () => {
   const h = await api("home"), hr = new Date().getHours(); $("#hello").textContent = `${hr < 12 ? "Morning" : hr < 18 ? "Afternoon" : "Evening"},`;
-  $("#pick").replaceChildren(...h.projects.map((p) => { const o = el("option", "", p.name); o.value = p.id; o.selected = p.id === pid; return o; }));
+  clients = h.clients; const named = (c) => (c ? clients.find((x) => x.id === c)?.name : "") || "", groups = [...clients.map((c) => [c.id, c.name]), ["", clients.length ? "No client" : ""]].map(([c, n]) => [c, n, h.projects.filter((p) => (named(p.client) ? p.client : "") === c)]).filter((g) => g[2].length);
+  const opt = (v, n, on) => { const o = el("option", "", n); o.value = v; o.selected = on; return o; };
+  $("#pick").replaceChildren(...groups.flatMap(([, n, ps]) => { const o = ps.map((p) => opt(p.id, p.name, p.id === pid)); if (!n) return o; const g = document.createElement("optgroup"); g.label = n; g.append(...o); return [g]; }));
+  const keep = $("#for").value; $("#for").replaceChildren(opt("", "no client", false), ...clients.map((c) => opt(c.id, c.name, c.id === keep))); $("#forrow").hidden = !clients.length; $("#clcards").replaceChildren(...CL.cards(h)); who();
   const card = (p, i, n) => { const b = el("button"); b.style.setProperty("--i", i); b.style.setProperty("--m", (n - 1) / 2); const t = el("span", "thumb"); thumbCss(t, p.id, p.strip, p.strip?.src, (p.in || 0) + 1); b.append(t, el("b", "", p.name)); b.onclick = () => openProject(p.id); return b; };
   const f = h.projects.slice(0, 6); $("#fan").replaceChildren(...f.map((p, i) => card(p, i, f.length)));
-  $("#projects").replaceChildren(...h.projects.map((p) => { const b = el("button", "", p.name); b.append(el("small", "", `${p.clips} clips · ${p.rendered ? "rendered" : "in progress"} · ${new Date(p.modified).toLocaleDateString()}`)); b.onclick = () => openProject(p.id); return b; })); if (!h.projects.length) $("#projects").replaceChildren(el("p", "hint", "No projects yet. Drop a video above, or give Claude a file."));
-  const row = (x) => { const d = el("div"); d.append(el("span", "", x.name), el("small", "", `${(x.size / 1e6).toFixed(1)} MB`), el("small", "", new Date(x.modified).toLocaleDateString())); return d; };
+  $("#projects").replaceChildren(...groups.flatMap(([, n, ps]) => { const g = el("div", "grid"); g.append(...ps.map(projectCard)); return [el("h6", "lab", n || "Your projects"), g]; })); if (!h.projects.length) $("#projects").replaceChildren(el("p", "hint", "No projects yet. Drop a video above, or give Claude a file."));
+  const row = (x) => { const d = el("div"); d.append(el("span", "", x.client ? `${clients.find((c) => c.id === x.client)?.name || x.client} / ${x.name}` : x.name), el("small", "", `${(x.size / 1e6).toFixed(1)} MB`), el("small", "", new Date(x.modified).toLocaleDateString())); return d; };
   $("#raws").replaceChildren(...(h.raw.length ? h.raw.map(row) : [el("div", "", "Nothing here yet")])); $("#outs").replaceChildren(...(h.exports.length ? h.exports.map(row) : [el("div", "", "Finished videos will appear here")]));
 });
-function upload(files) { [...files].reduce((q, f) => q.then(() => new Promise((ok) => { const x = new XMLHttpRequest(), u = $("#up"); u.hidden = false; x.open("PUT", "/api/upload?name=" + encodeURIComponent(f.name)); x.setRequestHeader("x-video-editor", "1"); x.upload.onprogress = (e) => (u.value = e.loaded / e.total); x.onloadend = () => { u.hidden = true; let j = {}; try { j = JSON.parse(x.responseText); } catch {} toast(x.status === 200 ? `${j.name} is in RAW. Now tell Claude how to edit it.` : j.error || "Upload failed"); home(); ok(); }; x.send(f); })), Promise.resolve()); }
-const uploadTo = (f, to) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("PUT", `/api/upload?to=${to}&name=${encodeURIComponent(f.name)}`); x.setRequestHeader("x-video-editor", "1"); x.upload.onprogress = (e) => toast(`Adding ${f.name} ${Math.round((e.loaded / e.total) * 100)}%`); x.onloadend = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} x.status === 200 ? ok(j) : no(new Error(j.error || "Upload failed")); }; x.send(f); });
+function upload(files) { [...files].reduce((q, f) => q.then(() => new Promise((ok) => { const x = new XMLHttpRequest(), u = $("#up"); u.hidden = false; x.open("PUT", `/api/upload?client=${$("#for").value}&name=${encodeURIComponent(f.name)}`); x.setRequestHeader("x-video-editor", "1"); x.upload.onprogress = (e) => (u.value = e.loaded / e.total); x.onloadend = () => { u.hidden = true; let j = {}; try { j = JSON.parse(x.responseText); } catch {} toast(x.status === 200 ? `${j.name} is in RAW. Now tell Claude how to edit it.` : j.error || "Upload failed"); home(); ok(); }; x.send(f); })), Promise.resolve()); }
+const uploadTo = (f, to, client = "") => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("PUT", `/api/upload?${to === "video" ? "" : `to=${to}&`}client=${client}&name=${encodeURIComponent(f.name)}`); x.setRequestHeader("x-video-editor", "1"); x.upload.onprogress = (e) => toast(`Adding ${f.name} ${Math.round((e.loaded / e.total) * 100)}%`); x.onloadend = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} x.status === 200 ? ok(j) : no(new Error(j.error || "Upload failed")); }; x.send(f); });
 $("#file").onchange = (e) => upload(e.target.files); const dz = $("#drop"); dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("over"); }; dz.ondragleave = () => dz.classList.remove("over"); dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); upload(e.dataTransfer.files); };
 $("#pick").onchange = (e) => openProject(e.target.value);
 
@@ -60,7 +68,7 @@ async function connect() {
 async function onState(d) {
   S = d; const P = d.project, k = Object.keys(P.sources).join(); if (k !== srcKey) { srcKey = k; words = await api(`transcripts?p=${pid}`); for (const id of Object.keys(P.sources)) peaks[id] ??= await api(`peaks?p=${pid}&src=${id}`); sources(); }
   const old = TL; TL = resolveTimeline(P, words, lib.fonts); if (d.event) { addLog(d.event); lastOp = Date.now(); }
-  $("#title").textContent = P.name; document.title = P.name + " · DNMS"; if (sel && !sel.startsWith("cap-") && !find(sel)) sel = null; fit(); layout(d.event?.touched || [], !!old); facts(); player.refresh(); C.refresh();
+  $("#title").textContent = P.name; document.title = P.name + " · DNMS"; if (sel && !sel.startsWith("cap-") && !find(sel)) sel = null; fit(); layout(d.event?.touched || [], !!old); facts(); player.refresh(); C.refresh(); who();
   if (d.event && $("#follow").checked && !player.playing && d.event.by !== "you") { const hit = spot(d.event.touched || []); if (hit != null) player.seek(hit); $("#flash").classList.remove("go"); void $("#flash").offsetWidth; $("#flash").classList.add("go"); }
   $("#pause").textContent = d.control.paused ? "Resume Claude" : "Pause Claude"; $("#pause").classList.toggle("on", !!d.control.paused); liveState(); if (page === "looks") looks();
 }
@@ -209,6 +217,10 @@ addEventListener("keydown", (e) => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.t
 
 const looks = myLooksPage({ $, el, api, toast, safe, sendOp, get S() { return S; }, get lib() { return lib; }, reload: async () => { lib = await api("library"); } });
 function sources() { $("#sources").replaceChildren(...Object.values(S.project.sources).map((s) => { const d = el("div", "card"), t = el("span", "thumb"); thumbCss(t, pid, S.analysis[s.id]?.strip, s.id); if (s.kind === "image") { t.style.backgroundImage = `url("${media(s.id)}")`; } d.append(t, el("b", "", s.name), el("small", "", `${s.w || "–"}×${s.h || "–"} · ${s.kind === "image" ? "still" : mmss(s.duration)}`)); return d; })); }
-const C = custom({ $, el, api, toast, safe, sendOp, player, select, find, KIND, mmss, thumbCss, media, get S() { return S; }, get TL() { return TL; }, get lib() { return lib; }, get pid() { return pid; }, get sel() { return sel; }, get K() { return K; }, get pps() { return pps; }, reload: async () => { lib = await api("library"); }, upload: uploadTo });
+const C = custom({ $, el, api, toast, safe, sendOp, player, select, find, KIND, mmss, thumbCss, media, get S() { return S; }, get TL() { return TL; }, get lib() { return lib; }, get clients() { return clients; }, get pid() { return pid; }, get sel() { return sel; }, get K() { return K; }, get pps() { return pps; }, reload: async () => { lib = await api("library"); }, upload: uploadTo });
+const CL = clientsPage({ $, el, api, toast, safe, projectCard, go: (p) => go(p), upload: uploadTo, changed: () => home(), get lib() { return lib; } });
+$("#who").onchange = safe(async (e) => { const v = e.target.value; e.target.blur(); await api(`op?p=${pid}`, { op: "client.set", client: v || null }); await home(); C.client(); if (v) toast("Press Use brand to give this edit their look, or Save look to client to keep this one."); });
+$("#usebrand").onclick = safe(async (e) => { const b = e.target; b.disabled = true; toast("Applying the brand…"); try { const r = await api(`brand?p=${pid}`, { client: S.project.client }); toast(r.note ? `Brand applied, but ${r.note}` : "Brand applied. Undo takes it back."); } finally { b.disabled = false; } });
+$("#savebrand").onclick = safe(async () => { await api(`client/learn?id=${S.project.client}`, { project: pid }); toast("Saved. New edits for this client will start from this look."); });
 $("#export").onclick = safe(async () => { $("#export").disabled = true; try { await api(`export?p=${pid}`, { preset: $("#preset").value }); toast("Exporting. You can keep working."); } catch (e) { $("#export").disabled = false; throw e; } });
 connect().catch((e) => { toast(e.message); go("today"); });

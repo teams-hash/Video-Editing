@@ -1,6 +1,7 @@
 // Every edit is one of these operations. Pure functions on the project data: no files, no rendering.
 import { layoutClips, anchorToTime, timeToAnchor, matchWord, clamp, FRAMES, ANIMS, EFFECTS } from "./resolve.mjs";
 import { STYLES } from "./styles.mjs";
+import { brandParams } from "./clients.mjs";
 
 const need = (v, msg) => { if (v === undefined || v === null || v === "") throw new Error(msg); return v; };
 const num = (v, name) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(`${name} must be a number`); return n; };
@@ -232,10 +233,25 @@ export const OPS = {
     for (const op of st.ops({ p, at, T, a, said, left: Math.max(0.3, T - at), clips: L, fit: (d) => Math.max(0.2, Math.min(d, T - at, S0?.kind === "video" ? S0.duration : Infinity)), items: { graphics: tl(p.graphics), broll: tl(p.broll), effects: tl(p.effects), sfx: tl(p.audio.sfx) }, sound: (k) => ctx.sound?.(k), music: () => ctx.music?.() })) if (op) touched.push(...(OPS[op.op].run(p, op, ctx).touched || []));
     return { label: `${code} ${st.name}`, touched };
   } },
+  "client.set": { help: "{client} which client folder this edit belongs to; null for none", run(p, a, ctx) {
+    if (!a.client) { p.client = null; p.brand = null; return { label: "No client", touched: [] }; }
+    const c = ctx.client?.(a.client); if (!c) throw new Error(`No client "${a.client}"`); p.client = c.id; p.brand = { accent: c.accent, handle: c.handle }; return { label: `Client: ${c.name}`, touched: [] };
+  } },
+  "brand.apply": { help: "{client, logo?: source id} give the edit this client's captions, voice, colours, music and logo; use: video-editor brand <client>", run(p, a, ctx) {
+    OPS["client.set"].run(p, { client: need(a.client, "client") }, ctx); const c = ctx.client(p.client), touched = [], missing = [];
+    const cap = c.captionStyle || ctx.captionStyles?.[c.captions]; if (cap) { const { mine, ...style } = cap; p.captions.style = { ...style }; p.captions.enabled = true; touched.push("captions"); } else if (c.captions) missing.push(`caption style ${c.captions}`);
+    if (c.voiceChain) p.audio.voice = { preset: c.voice, chain: c.voiceChain }; else if (c.voice && ctx.voicePresets?.[c.voice]) OPS["voice.set"].run(p, { preset: c.voice }, ctx); else if (c.voice) missing.push(`voice look ${c.voice}`); if (c.voice) touched.push("voice");
+    if (c.color) p.color = { ...c.color };
+    if (c.grade) { p.effects = (p.effects || []).filter((e) => e.dur < 3600); touched.push(...OPS["effect.add"].run(p, { type: c.grade, whole: true, amount: c.gradeAmount }, ctx).touched); }
+    if (c.music && !p.audio.music.length) try { touched.push(...OPS["music.add"].run(p, { file: c.music, gain: c.musicGain }, ctx).touched); } catch { missing.push("the music file"); }
+    for (const g of p.graphics) { const b = brandParams(p.brand, ctx.templates?.[g.template]); if (Object.keys(b).length) { g.params = { ...g.params, ...b }; touched.push(g.id); } }
+    if (a.logo) { const S = p.sources[a.logo]; if (!S || S.kind !== "image") throw new Error("The logo must be an imported picture"); p.broll = p.broll.filter((b) => !b.logo); const id = uid(p.broll, "b"); p.broll.push({ id, src: a.logo, anchor: { abs: 0 }, in: 0, dur: 3600, mode: "overlay", logo: true, fade: 0, zoom: { from: 1, to: 1 }, x: { left: 0.15, middle: 0.5, right: 0.85 }[c.logoAt || "right"], y: 0.165, w: p.canvas.w > p.canvas.h ? 0.09 : 0.17, rotate: 0, frame: "none", anim: "none", opacity: 1 }); touched.push(id); }
+    return { label: `${c.name}'s brand`, touched, note: missing.length ? `could not find ${missing.join(", ")}` : undefined };
+  } },
   "graphic.add": { help: "{template, params, word|at|srcT, dur|untilWord, hideCaptions?} animated HyperFrames overlay", run(p, a, ctx) {
     const tpl = ctx.templates?.[a.template]; if (ctx.templates && !tpl) throw new Error(`No template "${a.template}". Have: ${Object.keys(ctx.templates).join(", ")}`);
     const anchor = anchorFrom(p, a, ctx);
-    const g = { id: uid(p.graphics, "g"), template: need(a.template, "template"), params: a.params || {}, anchor, dur: durFrom(p, a, anchor, ctx, tpl?.dur ?? 3), hideCaptions: a.hideCaptions ?? tpl?.hideCaptions ?? false };
+    const g = { id: uid(p.graphics, "g"), template: need(a.template, "template"), params: { ...brandParams(p.brand, tpl), ...a.params }, anchor, dur: durFrom(p, a, anchor, ctx, tpl?.dur ?? 3), hideCaptions: a.hideCaptions ?? tpl?.hideCaptions ?? false };
     p.graphics.push(g);
     return { label: `${g.template}: ${Object.values(g.params).filter((v) => typeof v === "string" && !v.startsWith("#"))[0] || ""}`.trim(), touched: [g.id] };
   } },

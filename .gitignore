@@ -6,6 +6,7 @@ dist/
 /PROCESSED/
 /EXPORTS/
 /projects/
+/clients/
 /projects-inbox.json
 /models/*
 !/models/README.md

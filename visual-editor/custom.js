@@ -33,7 +33,7 @@ export function custom(X) {
     return added(await sendOp(o));
   }
   const addAt = (x, at) => x.k === "media" ? addMedia(x.ref, at, x.mode) : x.k === "sfx" ? sendOp({ op: "sfx.add", file: x.ref, at }).then(added) : x.k === "effect" ? sendOp({ op: "effect.add", type: x.ref, at, dur: Math.max(0.1, Math.min(EFFECTS[x.ref].dur, X.TL.duration - at)) }).then(added) : x.k === "text" ? addText(x.ref, at) : null;
-  const addText = (t, at = player.t) => { const T = X.lib.templates[t]; return sendOp({ op: "graphic.add", template: t, params: Object.fromEntries(Object.entries(T.params).map(([k, d]) => [k, d.default])), at, dur: Math.max(0.3, Math.min(T.dur || 3, X.TL.duration - at)) }).then(added); };
+  const addText = (t, at = player.t) => { const T = X.lib.templates[t]; return sendOp({ op: "graphic.add", template: t, params: Object.fromEntries(Object.entries(T.params).filter(([k]) => !(X.S.project.brand && ["color", "accent", "ink", "handle"].includes(k))).map(([k, d]) => [k, d.default])), at, dur: Math.max(0.3, Math.min(T.dur || 3, X.TL.duration - at)) }).then(added); };
   const canDrag = (e, data) => { e.draggable = true; e.ondragstart = (v) => v.dataTransfer.setData("application/x-ve", JSON.stringify(data)); return e; };
   async function uploadMany(list, at) { for (const f of list) { const audio = /^audio\//.test(f.type) || /\.(wav|mp3|m4a|flac|ogg|aac)$/i.test(f.name), r = await X.upload(f, audio ? (tab === "music" ? "music" : "sfx") : "media"); files = null; if (audio) await X.reload(); else if (at != null) await addMedia(r.file, at); toast(`${r.name} is in your library`); } shelf(); }
 
@@ -46,7 +46,7 @@ export function custom(X) {
     const photo = tab === "photo", key = photo ? "photo" : "broll", opts = photo ? FRAMES.map((f) => [f, FRAME_NAMES[f]]) : [["full", "Full screen"], ["split", "Split screen"], ["pip", "Small, in a corner"]];
     const seg = el("div", "seg"); for (const [v, n] of opts) { const b = el("button", how[key] === v ? "on" : "", n); b.onclick = () => { how[key] = v; shelf(); }; seg.append(b); }
     const grid = el("div", "media"); if (pickFor) box.append(el("p", "pick", `Choose the photo or clip for ${pickFor}`)); else box.append(seg);
-    const bar = el("div", "bar"); bar.append(uploader("image/*,video/*", "＋ Add from computer")); box.append(bar, grid); files ??= await api("files");
+    const bar = el("div", "bar"); bar.append(uploader("image/*,video/*", "＋ Add from computer")); box.append(bar, grid); files ??= await api(`files?p=${X.pid}`);
     const inProj = Object.values(X.S.project.sources).filter((s) => !s.main && s.kind !== "audio"), names = new Set(Object.values(X.S.project.sources).map((s) => s.name));
     const all = [...inProj.map((s) => ({ ref: s.id, name: s.name, kind: s.kind, src: s })), ...files.filter((f) => !names.has(f.name))].sort((a, b) => (photo ? (b.kind === "image") - (a.kind === "image") : 0));
     const draw = () => { const l = all.filter((f) => hit(key, f.name)); grid.replaceChildren(...l.slice(0, 80).map((f) => {
@@ -72,13 +72,13 @@ export function custom(X) {
   }
   async function styles(box) {
     await loadArt(X.lib.guide);
-    const all = X.lib.styles, known = new Map(all.map((s) => [s.code, s])), form = el("form", "bar"), i = el("input", "q"); i.placeholder = "Paste codes, for example H10 C1 X5 S2"; i.setAttribute("aria-label", "Style codes");
+    const all = X.lib.styles, known = new Map(all.map((s) => [s.code, s])), form = el("form", "bar"), i = el("input", "q"); i.placeholder = "Paste codes, for example H10 C1 X5 S2"; const cl = X.clients.find((c) => c.id === X.S.project.client); if (cl?.styles) { i.value = cl.styles; i.title = `${cl.name}'s styles`; } i.setAttribute("aria-label", "Style codes");
     const go = el("button", "gold", "Apply"); form.append(i, go); if (X.lib.guide) { const a = el("a", "up", "Open the style guide"); a.href = "/guide/index.html"; a.target = "_blank"; form.append(a); }
     form.onsubmit = safe(async (e) => { e.preventDefault(); const codes = [...new Set((i.value.toUpperCase().match(/\b[HCLPVBXMSG]\d{1,2}\b/g) || []))]; if (!codes.length) throw new Error("No style codes found. They look like H10 or C1"); const bad = codes.filter((c) => !known.has(c)), ask = [], need = []; let n = 0; const sorry = [];
       // Sounds last, so they land on everything the other styles added.
       go.disabled = true; try { for (const c of codes.filter((c) => known.has(c)).sort((a, b) => (a[0] === "S") - (b[0] === "S"))) { const s = known.get(c); if (!s.ready) ask.push(c); else if (s.media) need.push(c); else try { await api(`op?p=${X.pid}`, { op: "style.apply", code: c, ...("HCMSG".includes(c[0]) ? {} : { at: +player.t.toFixed(3) }) }); n++; } catch (e) { sorry.push(`${c}: ${e.message}`); } }
         if (ask.length) await askClaude(ask); } finally { go.disabled = false; }
-      i.value = ""; toast([`${n} applied`, ask.length && `${ask.join(", ")} sent to Claude`, need.length && `${need.join(", ")}: press Choose photo below`, bad.length && `${bad.join(", ")} not in the guide`, ...sorry].filter(Boolean).join(" · ")); });
+      toast([`${n} applied`, ask.length && `${ask.join(", ")} sent to Claude`, need.length && `${need.join(", ")}: press Choose photo below`, bad.length && `${bad.join(", ")} not in the guide`, ...sorry].filter(Boolean).join(" · ")); });
     const groups = ["Ready", ...new Set(all.map((s) => s.group))], chips = el("div", "chips sm"), list = el("div", "styles"), q = search("styles", () => draw(), "Search styles");
     const draw = () => list.replaceChildren(...all.filter((s) => ((find.group ||= "Ready") === "Ready" ? s.ready : s.group === find.group) && hit("styles", s.code, s.name, s.note)).map((s) => {
       const d = el("article"), p = el("div", "pic"), t = el("div", "what"); p.innerHTML = art(s); t.append(el("i", "code", s.code), el("b", "", s.name), el("small", "", s.note)); t.title = s.note; if (s.near) t.append(el("small", "near", `One click: ${s.near}.`));
@@ -133,5 +133,5 @@ export function custom(X) {
 
   function show(on) { open = on; $("#custom").hidden = !on; $(".mid").classList.toggle("cust", on); document.querySelectorAll(".tabs button").forEach((b) => { b.classList.toggle("on", (b.dataset.v === "custom") === on); b.setAttribute("aria-selected", (b.dataset.v === "custom") === on); }); if (on) { shelf().catch((e) => toast(e.message)); inspector(); } else stopSound(); hold(); }
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => show(b.dataset.v === "custom")));
-  return { label, hold, refresh(openIt) { if (openIt && !open) show(true); if (openIt) $("#custom").scrollTop = 0; if (open) { inspector(); if (["effects"].includes(tab) && !$("#shelf").contains(document.activeElement)) shelf(); } hold(); } };
+  return { client() { files = null; if (open) shelf().catch((e) => toast(e.message)); }, label, hold, refresh(openIt) { if (openIt && !open) show(true); if (openIt) $("#custom").scrollTop = 0; if (open) { inspector(); if (["effects"].includes(tab) && !$("#shelf").contains(document.activeElement)) shelf(); } hold(); } };
 }

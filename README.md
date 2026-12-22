@@ -66,6 +66,16 @@ When Claude is done, open **Customize** in the panel. Everything you do there is
 
 **My looks** holds the caption and voice styles. *Create my own* lets you set font, colours, size, place and movement with a live picture, or tune the voice clean-up. Your looks are saved on your computer and work in every project.
 
+## Client folders
+
+Open **Clients** in the panel and add a folder for each client. It keeps their edits, references (videos, pictures, links), brand files and editing style: brand colour, captions, voice, music, colour look, logo, style codes and written rules.
+
+- A new video for that client starts with their look, and every text card uses their colour.
+- **Save look to client** copies the look of an edit you like, so the next ones match it. **Use brand** puts the client's look on an edit you already have.
+- Finished videos go to `EXPORTS/<client>`. The folders are in `clients/` in your workspace, stay on your computer, and are ignored by git.
+
+Fonts are chosen from the ones in the editor; uploading a client's own font is not built in yet.
+
 ## Guides
 
 - [Install, update, move, uninstall](docs/INSTALL.md)

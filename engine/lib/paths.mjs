@@ -61,7 +61,7 @@ export function tool(name) {
   return name === "python" ? null : which(name);
 }
 
-const FOLDERS = ["RAW", "PROCESSED", "EXPORTS", "projects"];
+const FOLDERS = ["RAW", "PROCESSED", "EXPORTS", "projects", "clients"];
 export function workspace(override) {
   const w = override || process.env.VIDEO_EDITOR_WORKSPACE || config().workspace || HOME;
   const root = path.resolve(w);

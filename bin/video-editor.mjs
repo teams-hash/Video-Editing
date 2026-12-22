@@ -20,7 +20,8 @@ const C = {
   async help() { console.log(`video-editor: AI video editing engine with a live panel
 
 Set up      setup [--with-stems] · doctor [--fix] · skill install|package|uninstall · config [key value]
-Start       new <video> [--name N] [--aspect 9:16] [--no-copy] · import <file...> · rebuild · projects · inbox
+Start       new <video> [--name N] [--client C] [--aspect 9:16] [--no-copy] · import <file...> · rebuild · projects · inbox
+Clients     clients · client <name> · client new "<name>" · client set <name> '<json>' · client learn <name> -p <edit> · brand <name>
 Look        transcript [--words] · status · show · frame <seconds> [--out f.jpg] · sheet [--n 12] · ops
 Plan        plan <file.json|-> · step <n> doing|done|skipped
 Edit        op '<json>' · apply <file.json|-> [--delay ms] · undo · redo
@@ -41,12 +42,13 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
     const file = [pos[0], path.join(ws.RAW, pos[0])].find((f) => fs.existsSync(f)); if (!file) throw new Error(`No file at ${pos[0]}`);
     const info = await A.describe(file); if (info.kind !== "video") throw new Error("Start a project from a video; import images and sounds afterwards");
     const name = flags.name || path.parse(file).name, base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "video"; let id = base; for (let n = 2; fs.existsSync(path.join(ws.PROJECTS, id)); n++) id = `${base}-${n}`;
-    const asp = flags.aspect || config().aspect; let [w, h] = ASPECTS[asp] || []; if (!w) { if (asp !== "auto") throw new Error(`aspect is one of ${Object.keys(ASPECTS).join(", ")}`); const r = info.w / info.h; [w, h] = ASPECTS[Object.keys(ASPECTS).sort((a, b) => Math.abs(Math.log(ASPECTS[a][0] / ASPECTS[a][1] / r)) - Math.abs(Math.log(ASPECTS[b][0] / ASPECTS[b][1] / r)))[0]]; }
+    const who = flags.client && (await import("../engine/lib/clients.mjs")).needClient(ws.CLIENTS, flags.client), asp = flags.aspect || who?.aspect || config().aspect; let [w, h] = ASPECTS[asp] || []; if (!w) { if (asp !== "auto") throw new Error(`aspect is one of ${Object.keys(ASPECTS).join(", ")}`); const r = info.w / info.h; [w, h] = ASPECTS[Object.keys(ASPECTS).sort((a, b) => Math.abs(Math.log(ASPECTS[a][0] / ASPECTS[a][1] / r)) - Math.abs(Math.log(ASPECTS[b][0] / ASPECTS[b][1] / r)))[0]]; }
     const dir = path.join(ws.PROJECTS, id); fs.mkdirSync(path.join(dir, "analysis"), { recursive: true });
     writeJson(path.join(dir, "project.json"), S.newProjectData(id, name, { w, h, fps: Math.round(+flags.fps || config().fps) }));
     const p = new S.Project(dir); S.setLast(dir); p.event("status", { label: `New project: ${name}` });
     if (!flags["no-panel"]) { const s = await ensureServer(ws); console.log(`PANEL http://127.0.0.1:${s.port}/?p=${id}`); }
-    try { await C.import(); } catch (e) { p.event("warn", { label: `Import stopped: ${e.message.slice(0, 200)}` }); throw new Error(`${e.message}\nThe project "${id}" is kept. When this is fixed, continue with: video-editor import "${file}"`); }
+    if (who) p.op({ op: "client.set", client: who.id }, { force: true });
+    try { await C.import(); if (who) await C.brand([who.id], p); } catch (e) { p.event("warn", { label: `Import stopped: ${e.message.slice(0, 200)}` }); throw new Error(`${e.message}\nThe project "${id}" is kept. When this is fixed, continue with: video-editor import "${file}"`); }
   },
   async import() {
     const p = open(), A = await import("../engine/lib/analyze.mjs"), list = cmd === "new" ? [pos[0]] : pos; if (!list.length) throw new Error("Which file?");
@@ -64,8 +66,27 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
   async rebuild() {
     const p = open(), A = await import("../engine/lib/analyze.mjs"); for (const s of Object.values(p.load().sources)) { const f = A.sourcePath(s, ws); if (!fs.existsSync(f)) { console.log(`Missing: ${f}`); process.exitCode = 1; continue; } const af = p.p("analysis", `${s.id}.json`), an = readJson(af, {}); if (!an.proxy || !fs.existsSync(p.p("cache", an.proxy)) || flags.force) { delete an.proxy; writeJson(af, an); } await A.analyze(p, s, f, { log: logger(p), transcribe: s.main }); }
   },
-  async projects() { for (const x of S.listProjects(ws)) console.log(`${x.id}  "${x.name}"  ${x.clips} clips, revision ${x.rev}`); },
-  async inbox() { const f = path.join(ws.root, "projects-inbox.json"), a = readJson(f, []); if (!a.length) return console.log("Nothing new was dropped into the panel."); a.forEach((x) => console.log(x.file)); fs.rmSync(f); },
+  async projects() { for (const x of S.listProjects(ws)) if (!flags.client || x.client === flags.client) console.log(`${x.id}  "${x.name}"  ${x.clips} clips, revision ${x.rev}${x.client ? `  [${x.client}]` : ""}`); },
+  async clients() { const K = await import("../engine/lib/clients.mjs"), all = K.listClients(ws.CLIENTS), ps = S.listProjects(ws); if (!all.length) return console.log('No clients yet. Add one with: client new "<name>"'); for (const c of all) console.log(`${c.id}  "${c.name}"  ${ps.filter((p) => p.client === c.id).length} edits, ${K.clientFiles(ws.CLIENTS, c.id, "reference").length + c.links.length} references`); },
+  // Everything Claude needs to stay on brand for one client.
+  async client() {
+    const K = await import("../engine/lib/clients.mjs"), L = await import("../engine/lib/library.mjs"), R = ws.CLIENTS, verb = ["new", "set", "learn", "restore"].includes(pos[0]) ? pos.shift() : "show";
+    if (verb === "new") { const c = K.newClient(R, pos[0]); return console.log(`Client "${c.name}" [${c.id}] is ready: ${K.clientDir(R, c.id)}`); } if (verb === "restore") { K.hideClient(R, pos[0], false); return console.log(`${pos[0]} is back`); }
+    const c = K.needClient(R, pos[0] || "");
+    if (verb === "set") { K.saveClient(R, c.id, readInput(pos[1]), { captions: L.captionStyles(), voices: L.voicePresets(), music: (r) => !!L.asset(r, "music") }); return console.log(`Saved ${c.name}`); }
+    if (verb === "learn") { const p = open(); K.learnFrom(R, c.id, p.load()); return console.log(`${c.name}'s look now matches "${p.load().name}"`); }
+    const ps = S.listProjects(ws).filter((p) => p.client === c.id), row = (k, v) => v && console.log(`${k.padEnd(12)}${v}`);
+    console.log(`${c.name} [${c.id}]`); row("Colour", c.accent); row("Handle", c.handle); row("Captions", c.captionStyle ? `saved from an edit: ${c.captionStyle.font} ${c.captionStyle.size}px` : c.captions); row("Voice", c.voice); row("Music", c.music && `${c.music} at ${c.musicGain} dB`); row("Colour look", c.grade); row("Shape", c.aspect); row("Styles", c.styles && K.styleCodes(c.styles).map((s) => s.code + (s.ready ? "" : " (build)")).join(" ")); row("Logo", c.logoAt && c.logo && `${c.logo}, ${c.logoAt}`);
+    if (c.notes) console.log(`\nRules from the user:\n${c.notes}`); if (c.learned) console.log(`\nLearned from the references:\n${c.learned}`);
+    for (const [k, n] of [["reference", "References"], ["brand", "Brand files"]]) { const f = K.clientFiles(R, c.id, k); if (f.length) console.log(`\n${n}:\n${f.join("\n")}`); } if (c.links.length) console.log(`\nReference links:\n${c.links.join("\n")}`); if (ps.length) console.log(`\nEdits: ${ps.map((p) => p.id).join(", ")}`);
+  },
+  // Puts a client's look on an edit. The logo is imported first, because the edit needs it as a source.
+  async brand(who = pos, p = open()) {
+    const K = await import("../engine/lib/clients.mjs"), c = K.needClient(ws.CLIENTS, who[0] || p.load().client || ""), file = c.logo && c.logoAt && K.clientFiles(ws.CLIENTS, c.id, "brand").find((f) => path.basename(f) === c.logo); let logo;
+    if (file) { const A = await import("../engine/lib/analyze.mjs"), src = await A.importMedia(p, file, ws, { copy: false, log: logger(p) }); if (src.kind === "image") { logo = src.id; if (!p.load().sources[logo]) p.op({ op: "source.add", source: src, append: false }, { force: true }); } }
+    const r = p.op({ op: "brand.apply", client: c.id, logo }, { force: flags.force || who !== pos }); say(`✓ ${r.label}${r.note ? ` (${r.note})` : ""}`);
+  },
+  async inbox() { const f = path.join(ws.root, "projects-inbox.json"), a = readJson(f, []); if (!a.length) return console.log("Nothing new was dropped into the panel."); a.forEach((x) => console.log(`${x.file}${x.client ? `  --client ${x.client}` : ""}`)); fs.rmSync(f); },
 
   // One line per phrase, with the word index at its start; --words lists every index.
   async transcript() {
@@ -76,6 +97,7 @@ Every command takes -p <project> (default: the last one used) and --workspace <f
   },
   async status() {
     const p = open(), j = p.load(), tl = await timeline(p); if (flags.json) return console.log(JSON.stringify({ project: j, timeline: { ...tl, words: undefined } }, null, 1));
+    if (j.client) console.log(`Client: ${j.client}. Stay on brand: video-editor client ${j.client}`);
     console.log(`${j.name} [${j.id}] revision ${j.rev} · ${t(tl.duration)} · ${j.canvas.w}x${j.canvas.h}@${j.canvas.fps}`);
     const T = p.transcripts(); for (const c of tl.clips) { const w = tl.words.filter((x) => x.clip === c.id); console.log(`${c.id.padEnd(4)} ${t(c.start)}–${t(c.end)}  ${c.src} ${c.in.toFixed(2)}–${c.out.toFixed(2)}${c.speed !== 1 ? ` ${c.speed}x` : ""}${c.zoom ? ` zoom ${c.zoom.from}${c.zoom.to !== c.zoom.from ? "→" + c.zoom.to : ""}` : ""}${c.transition ? ` ⟵${c.transition.type}` : ""}  ${w.length ? `[${w[0].i}-${w.at(-1).i}] ` : ""}${w.map((x) => x.text).join(" ").slice(0, 70)}`); }
     for (const [k, l] of [["b-roll", tl.broll], ["effect", tl.effects], ["graphic", tl.graphics], ["sfx", tl.sfx], ["music", tl.music]]) for (const x of l) console.log(`${k.padEnd(8)} ${x.id.padEnd(4)} ${t(x.start)}${x.end > x.start ? `–${t(x.end)}` : ""}  ${x.src || x.template || x.type || path.basename(x.file)} ${x.params ? JSON.stringify(x.params) : ""}${x.gain != null ? `${x.gain} dB` : ""}`);

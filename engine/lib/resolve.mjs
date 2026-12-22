@@ -156,7 +156,7 @@ export function resolveTimeline(project, transcripts = {}, fonts = {}) {
     if (start >= duration || (needDur && end <= start)) return [];
     return [{ ...it, start, end, displaced: a.displaced }];
   });
-  const broll = place(project.broll, "b-roll", true).sort((a, b) => a.start - b.start);
+  const broll = place(project.broll, "b-roll", true).sort((a, b) => !!a.logo - !!b.logo || a.start - b.start); // a client logo stays on top
   const effects = place(project.effects, "effect", true).sort((a, b) => a.start - b.start);
   const graphics = place(project.graphics, "graphic", true).sort((a, b) => a.start - b.start);
   const sfx = place(project.audio?.sfx, "sfx", false).sort((a, b) => a.start - b.start);

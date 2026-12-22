@@ -47,3 +47,7 @@ librosa, pydub and PySceneDetect were left out, because FFmpeg and a little of t
 ## Safety
 
 The panel's server listens on `127.0.0.1` only. It refuses other host names, requests from other websites, and paths outside the project's media. HyperFrames' usage reporting is switched off.
+
+## Client folders
+
+`clients/<id>/client.json` is the brand; `brand/` and `references/` hold its files (`engine/lib/clients.mjs`). A project stores its `client` id and a small copy of the brand colour and handle, so new text cards are on brand. `brand.apply` is one undoable operation. Removing a client or a file only hides it, because finished edits may still use it.

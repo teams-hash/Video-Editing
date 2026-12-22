@@ -216,7 +216,7 @@ export async function render(proj, ws, { presetName = "reels", log = () => {}, n
     });
     const m = await audio; log("render", { id, state: "join", label: "Joining parts and sound", progress: 0.93 });
     const lst = path.join(dir, `list-${process.pid}.txt`); fs.writeFileSync(lst, list.map((c) => `file '${c.out.replace(/\\/g, "/").replace(/'/g, "'\\''")}'\nduration ${(c.g.N / tl.canvas.fps).toFixed(6)}`).join("\n"));
-    const base = (name || project.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, "").trim() || "video", outDir = draft ? proj.p("drafts") : ws.EXPORTS; fs.mkdirSync(outDir, { recursive: true });
+    const base = (name || project.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, "").trim() || "video", outDir = draft ? proj.p("drafts") : project.client ? path.join(ws.EXPORTS, project.client) : ws.EXPORTS; fs.mkdirSync(outDir, { recursive: true });
     let v = 1; while (fs.existsSync(path.join(outDir, `${base}-v${String(v).padStart(3, "0")}.mp4`))) v++;
     const out = path.join(outDir, `${base}-v${String(v).padStart(3, "0")}.mp4`), tmp = path.join(dir, `final-${process.pid}.mp4`);
     await ffmpeg(["-f", "concat", "-safe", "0", "-i", lst, "-i", m.file, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", preset.audio, "-t", String(tl.duration), "-movflags", "+faststart", "-metadata", "comment=", tmp]);

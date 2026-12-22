@@ -4,6 +4,7 @@ import path from "node:path";
 import { readJson, writeJson, sleepSync, USER_DIR, workspace, HOME } from "./paths.mjs";
 import { applyOp } from "./ops.mjs";
 import { opContext } from "./library.mjs";
+import { readClient } from "./clients.mjs";
 
 export class Paused extends Error {}
 const MAX_UNDO = 200;
@@ -44,7 +45,7 @@ export class Project {
         throw new Paused("The user pressed Pause in the panel. Stop, read their notes (video-editor notes) and ask what they want.");
       const before = this.load();
       const next = structuredClone(before);
-      const res = applyOp(next, op, { ...opContext(), transcripts: this.transcripts(before), analysis: (id) => this.analysis(id) });
+      const res = applyOp(next, op, { ...opContext(), client: (id) => readClient(path.join(this.dir, "../../clients"), id), transcripts: this.transcripts(before), analysis: (id) => this.analysis(id) });
       next.rev = before.rev + 1;
       const h = readJson(this.p("history.json"), { undo: [], redo: [] });
       h.undo.push({ rev: before.rev, label: res.label, state: before });
@@ -117,6 +118,6 @@ export function openProject(ref, ws = workspace()) {
 export function listProjects(ws = workspace()) {
   if (!fs.existsSync(ws.PROJECTS)) return [];
   return fs.readdirSync(ws.PROJECTS).filter((d) => fs.existsSync(path.join(ws.PROJECTS, d, "analysis")) && fs.existsSync(path.join(ws.PROJECTS, d, "project.json")))
-    .map((d) => { const f = path.join(ws.PROJECTS, d, "project.json"); const j = readJson(f); return { id: d, name: j.name, rev: j.rev, clips: j.clips.length, modified: fs.statSync(f).mtimeMs }; })
+    .map((d) => { const f = path.join(ws.PROJECTS, d, "project.json"); const j = readJson(f); return { id: d, name: j.name, rev: j.rev, clips: j.clips.length, client: j.client || null, modified: fs.statSync(f).mtimeMs }; })
     .sort((a, b) => b.modified - a.modified);
 }

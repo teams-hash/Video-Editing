@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { HOME, USER_DIR, WIN, config, readJson, writeJson, workspace, ensureWorkspace } from "./paths.mjs";
 import { Project, listProjects } from "./store.mjs";
 import { saveLook, deleteLook } from "./looks.mjs";
+import * as K from "./clients.mjs";
 import { builtIn, fonts, templates, captionStyles, voicePresets, list, styles, soundKind, nice, guideDir, assetPath, VIDEO_EXT, IMAGE_EXT, AUDIO_EXT } from "./library.mjs";
 import { composition } from "./graphics.mjs";
 import { resolveTimeline } from "./resolve.mjs";
@@ -14,7 +15,7 @@ import { frameAt } from "./render.mjs";
 import { lineHeight } from "./captions.mjs";
 
 const PANEL = path.join(HOME, "visual-editor"), INFO = path.join(USER_DIR, "server.json");
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac", ".mov": "video/mp4", ".m4v": "video/mp4", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac", ".mov": "video/mp4", ".m4v": "video/mp4", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 export async function running() {
   const i = readJson(INFO, null); if (!i) return null;
@@ -96,21 +97,31 @@ export function serve(ws = workspace()) {
     if (seg[0] === "home") {
       const files = (d, re) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => re.test(f)).map((f) => { const s = fs.statSync(path.join(d, f)); return { name: f, size: s.size, modified: s.mtimeMs }; }).sort((a, b) => b.modified - a.modified).slice(0, 60) : []);
       const ps = listProjects(ws).map((p) => { const d = path.join(ws.PROJECTS, p.id), pr = readJson(path.join(d, "project.json")), a = pr.clips[0] && readJson(path.join(d, "analysis", `${pr.clips[0].src}.json`), null); return { ...p, strip: a?.strip && { ...a.strip, src: pr.clips[0].src }, in: pr.clips[0]?.in, rendered: fs.existsSync(path.join(d, "last-render.json")) }; });
-      return json({ projects: ps, raw: files(ws.RAW, VIDEO_EXT), exports: files(ws.EXPORTS, VIDEO_EXT), workspace: ws.root });
+      return json({ projects: ps, raw: files(ws.RAW, VIDEO_EXT), exports: [["", ws.EXPORTS], ...(fs.existsSync(ws.EXPORTS) ? fs.readdirSync(ws.EXPORTS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => [d.name, path.join(ws.EXPORTS, d.name)]) : [])].flatMap(([client, d]) => files(d, VIDEO_EXT).map((f) => ({ ...f, client }))).sort((a, b) => b.modified - a.modified), clients: K.listClients(ws.CLIENTS).map((c) => ({ id: c.id, name: c.name, accent: c.accent, logo: c.logo, styles: c.styles })), workspace: ws.root });
     }
     if (seg[0] === "library") return json({ sfx: list("sfx").map((f) => ({ ref: f, name: nice(f), kind: soundKind(f) })), music: list("music").map((f) => ({ ref: f, name: nice(f), kind: "Music" })), styles: styles(), guide: !!guideDir(), captions: captionStyles(), voices: voicePresets(), templates: templates(), fonts: fonts(), lineHeight });
     if (seg[0] === "look" && req.method === "POST") { const b = await body(req); if (b.remove) { deleteLook(b); return json({ ok: true }); } return json({ name: saveLook(b, { fonts: fonts(), builtIn: builtIn() }) }); }
+    if (seg[0] === "client") {
+      const R = ws.CLIENTS, cid = u.searchParams.get("id"), full = (c) => ({ ...c, codes: K.styleCodes(c.styles), grades: K.GRADES, folder: K.clientDir(R, c.id), ...Object.fromEntries(Object.keys(K.KINDS).map((k) => [k, K.clientFiles(R, c.id, k).map((f) => path.basename(f))])) });
+      if (req.method === "GET") { const c = K.readClient(R, cid); if (!c || c.removed) return json({ error: "Unknown client" }, 404); if (!seg[1]) return json(full(c)); const f = K.clientFiles(R, cid, seg[1] in K.KINDS ? seg[1] : "brand").find((x) => path.basename(x) === u.searchParams.get("name")); return f ? sendFile(req, res, f) : json({ error: "No such file" }, 404); }
+      const b = await body(req); if (seg[1] === "new") return json(full(K.newClient(R, b.name)));
+      if (seg[1] === "save") return json(full(K.saveClient(R, cid, b, { captions: captionStyles(), voices: voicePresets(), music: (r) => list("music").includes(r) })));
+      if (seg[1] === "learn") return json(full(K.learnFrom(R, cid, proj(b.project).load()))); if (seg[1] === "remove") { K.hideClient(R, cid); return json({ ok: true }); } if (seg[1] === "hide") { K.hideFile(R, cid, b.kind, b.name); return json(full(K.readClient(R, cid))); }
+      return json({ error: "Unknown request" }, 404);
+    }
     // Files the person can add: what is in RAW and the b-roll folders. Nothing outside those can be read or imported.
-    const pool = () => [...["RAW"].flatMap((k) => fs.readdirSync(ws[k]).map((f) => path.join(ws[k], f))), ...list("broll")].filter((f) => VIDEO_EXT.test(f) || IMAGE_EXT.test(f));
-    if (seg[0] === "files") return json(pool().map((f) => ({ ref: f, name: path.basename(f), kind: IMAGE_EXT.test(f) ? "image" : "video", at: fs.statSync(f).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 400));
+    const own = id && fs.existsSync(path.join(ws.PROJECTS, path.basename(id), "project.json")) ? K.readClient(ws.CLIENTS, readJson(path.join(ws.PROJECTS, path.basename(id), "project.json")).client) : null, brand = own ? K.clientFiles(ws.CLIENTS, own.id, "brand") : [];
+    const pool = () => [...brand, ...["RAW"].flatMap((k) => fs.readdirSync(ws[k]).map((f) => path.join(ws[k], f))), ...list("broll")].filter((f) => VIDEO_EXT.test(f) || IMAGE_EXT.test(f));
+    if (seg[0] === "files") return json(pool().map((f) => ({ ref: f, name: path.basename(f), kind: IMAGE_EXT.test(f) ? "image" : "video", brand: brand.includes(f), at: fs.statSync(f).mtimeMs })).sort((a, b) => b.brand - a.brand || b.at - a.at).slice(0, 400));
     if (seg[0] === "raw") { const r = u.searchParams.get("ref"); return pool().includes(r) || list("sfx").includes(r) || list("music").includes(r) ? sendFile(req, res, r) : json({ error: "Not in the library" }, 404); }
     if (seg[0] === "upload" && req.method === "PUT") {
-      const name = path.basename(u.searchParams.get("name") || "").replace(/[<>:"|?*\x00-\x1f]/g, ""); if (![VIDEO_EXT, IMAGE_EXT, AUDIO_EXT].some((r) => r.test(name))) return json({ error: "Not a video, image or audio file" }, 415);
-      const to = u.searchParams.get("to"), dir = AUDIO_EXT.test(name) && ["sfx", "music"].includes(to) ? path.join(HOME, "assets", to === "sfx" ? "sound-effects/mine" : "music/mine") : ws.RAW; fs.mkdirSync(dir, { recursive: true });
+      const name = path.basename(u.searchParams.get("name") || "").replace(/[<>:"|?*\x00-\x1f]/g, ""); if (![VIDEO_EXT, IMAGE_EXT, AUDIO_EXT].some((r) => r.test(name)) && !(u.searchParams.get("to") in K.KINDS && /\.(pdf|txt|md)$/i.test(name))) return json({ error: "Not a video, image or audio file" }, 415);
+      const to = u.searchParams.get("to"), who = u.searchParams.get("client"), cl = who ? K.readClient(ws.CLIENTS, who) : null; if (who && !cl) return json({ error: "Unknown client" }, 404); if (to in K.KINDS && !cl) return json({ error: "Choose a client first" }, 400);
+      const dir = to in K.KINDS ? path.join(K.clientDir(ws.CLIENTS, who), K.KINDS[to]) : AUDIO_EXT.test(name) && ["sfx", "music"].includes(to) ? path.join(HOME, "assets", to === "sfx" ? "sound-effects/mine" : "music/mine") : ws.RAW; fs.mkdirSync(dir, { recursive: true });
       let dst = path.join(dir, name); for (let n = 2; fs.existsSync(dst); n++) dst = path.join(dir, `${path.parse(name).name}-${n}${path.extname(name)}`); const tmp = dst + ".part", w = fs.createWriteStream(tmp);
       req.pipe(w); req.on("aborted", () => { w.destroy(); fs.rmSync(tmp, { force: true }); }); await new Promise((ok, no) => { w.on("finish", ok); w.on("error", no); }); fs.renameSync(tmp, dst);
       if (to) return json({ ok: true, file: dst, name: path.basename(dst) });
-      const inbox = path.join(ws.root, "projects-inbox.json"), a = readJson(inbox, []); a.push({ ts: Date.now(), file: dst }); writeJson(inbox, a); return json({ ok: true, file: dst, name: path.basename(dst) });
+      const inbox = path.join(ws.root, "projects-inbox.json"), a = readJson(inbox, []); a.push({ ts: Date.now(), file: dst, ...(cl && { client: cl.id }) }); writeJson(inbox, a); return json({ ok: true, file: dst, name: path.basename(dst) });
     }
     if (seg[0] === "events") { const w = watch(id); res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" }); res.write("retry: 1000\n\n"); w.clients.add(res); w.first(res); const hb = setInterval(() => res.write(": hi\n\n"), 15000); res.on("close", () => { clearInterval(hb); w.clients.delete(res); if (!w.clients.size) setTimeout(() => !w.clients.size && w.stop(), 5000); }); return; }
     const p = proj(id);
@@ -127,6 +138,7 @@ export function serve(ws = workspace()) {
         if (!pool().includes(b.ref)) return json({ error: "That file is not in RAW or a b-roll folder" }, 404);
         const r = await cli(["import", b.ref, "-p", p.dir]), m = /(?:Imported|as) "([^"]+)"/.exec(r.out); if (r.code || !m) throw new Error(r.err.trim().split("\n").pop() || "The file could not be imported"); return json({ id: m[1] });
       }
+      if (seg[0] === "brand") { const c = K.readClient(ws.CLIENTS, b.client); if (!c) return json({ error: "Unknown client" }, 404); const r = await cli(["brand", c.id, "--force", "-p", p.dir]); if (r.code) throw new Error(r.err.trim().split("\n").pop() || "The brand could not be applied"); return json({ ok: true, note: /\((could not[^)]*)\)/.exec(r.out)?.[1] }); }
       if (seg[0] === "export") {
         if (exporting.has(id)) return json({ error: "An export is already running" }, 409); if (!["reels", "youtube", "small", "draft"].includes(b.preset)) return json({ error: "Unknown preset" }, 400);
         exporting.add(id); cli(["render", "--preset", b.preset, "--force", "-p", p.dir]).then((r) => { exporting.delete(id); if (r.code) p.event("warn", { label: `Export stopped: ${r.err.trim().split("\n").pop().slice(0, 300)}` }); }); return json({ ok: true });
