@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File installers\windows\install.ps1 [-NoPath] [-SkipSkill] [-WithStems]
 # On a computer with nothing installed:
 #   irm https://raw.githubusercontent.com/teams-hash/Video-Editing/main/installers/windows/install.ps1 | iex
-param([string]$Dir = "$HOME\Video-Editing", [switch]$NoPath, [switch]$SkipSkill, [switch]$WithStems)
+param([string]$Dir = "$env:USERPROFILE\Video-Editing", [switch]$NoPath, [switch]$SkipSkill, [switch]$WithStems)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 function Get-Download($Url, $Out) { for ($i = 1; ; $i++) { try { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Out; return } catch { if ($i -ge 3) { throw "Could not download $Url. $($_.Exception.Message)" }; Start-Sleep 2 } } }
@@ -11,7 +11,8 @@ $root = $null
 if ($PSScriptRoot) { $r = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent; if (Test-Path "$r\bin\video-editor.mjs") { $root = $r } }
 if (-not $root) {
   $root = $Dir
-  if (-not (Test-Path "$root\bin\video-editor.mjs")) {
+  # Run again to update: program files are replaced; RAW, projects and EXPORTS are never in the download. A git copy updates with git pull.
+  if (-not (Test-Path "$root\.git")) {
     Write-Host "Downloading the video editor to $root"
     $tmp = Join-Path $env:TEMP ("ve-" + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
     Get-Download 'https://github.com/teams-hash/Video-Editing/archive/refs/heads/main.zip' "$tmp\ve.zip"
@@ -43,7 +44,8 @@ if ($node) { Write-Host "Node.js: using $node" } else {
 $a = @("$root\bin\video-editor.mjs", 'setup'); if ($SkipSkill) { $a += '--skip-skill' }; if ($WithStems) { $a += '--with-stems' }
 & $node @a; $code = $LASTEXITCODE
 if (-not $NoPath) {
-  $p = [Environment]::GetEnvironmentVariable('Path', 'User')
-  if (($p -split ';') -notcontains $root) { [Environment]::SetEnvironmentVariable('Path', (@($p.TrimEnd(';'), $root) | Where-Object { $_ }) -join ';', 'User'); Write-Host 'Added "video-editor" to your PATH. It works in new windows.' }
+  # Edit the raw value, so entries like %USERPROFILE%\bin stay as they are. Setting a variable to nothing tells Windows to reload.
+  $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $p = [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+  if (($p -split ';') -notcontains $root) { $k.SetValue('Path', ((@($p.TrimEnd(';'), $root) | Where-Object { $_ }) -join ';'), 'ExpandString'); [Environment]::SetEnvironmentVariable('VE_RELOAD', $null, 'User'); Write-Host 'Added "video-editor" to your PATH. It works in new windows.' }
 }
 if ($code) { Write-Host 'Setup did not finish. See the lines marked FAILED above, then run this again.' -ForegroundColor Yellow; if ($PSScriptRoot) { exit $code } }

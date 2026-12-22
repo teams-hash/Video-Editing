@@ -13,7 +13,8 @@ if [ -n "$SELF" ] && [ -f "$SELF" ]; then R="$(cd "$(dirname "$SELF")/../.." && 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 if [ -z "$ROOT" ]; then
   ROOT="${VIDEO_EDITOR_DIR:-$HOME/Video-Editing}"
-  if [ ! -f "$ROOT/bin/video-editor.mjs" ]; then echo "Downloading the video editor to $ROOT"; get https://github.com/teams-hash/Video-Editing/archive/refs/heads/main.tar.gz "$TMP/ve.tgz"; mkdir -p "$ROOT"; tar -xzf "$TMP/ve.tgz" -C "$ROOT" --strip-components 1; fi
+  # Run again to update: program files are replaced; RAW, projects and EXPORTS are never in the download. A git copy updates with git pull.
+  if [ ! -d "$ROOT/.git" ]; then echo "Downloading the video editor to $ROOT"; get https://github.com/teams-hash/Video-Editing/archive/refs/heads/main.tar.gz "$TMP/ve.tgz"; mkdir -p "$ROOT"; tar -xzf "$TMP/ve.tgz" -C "$ROOT" --strip-components 1; fi
 fi
 ok() { [ -x "$1" ] && "$1" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; }
 NODE=""; for c in "$ROOT/runtime/node/bin/node" "$(command -v node || true)"; do if [ -z "$NODE" ] && [ -n "$c" ] && ok "$c"; then NODE="$c"; fi; done

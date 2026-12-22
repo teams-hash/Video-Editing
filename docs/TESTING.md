@@ -1,0 +1,39 @@
+# Test status
+
+Only things that were actually run are marked as passed.
+
+## Run the tests yourself
+
+```
+npm test             # 11 tests of the edit logic, FFmpeg renders, sync, colour, undo
+npm run acceptance   # the whole product, from raw video to checked export
+```
+
+`acceptance` makes a talking clip with the computer's own voice. It then imports and transcribes it, writes a plan, applies edits while watching the live panel, mixes sound, renders, makes a revision, and lets Whisper listen to the export to measure sync. It needs no footage and takes about a minute.
+
+`.github/workflows/clean-computers.yml` does the same on new GitHub computers (Windows, Apple Silicon Mac, Intel Mac) with only the operating system's own tools available. The results are on the repository's **Actions** page.
+
+## Results
+
+| Check | Windows 10, 6 cores, 16 GB, 2026-12-23 | macOS |
+|---|---|---|
+| Install from a fresh clone, with an empty user profile and no developer tools | Passed, 127 s | See Actions |
+| Second install reuses everything | Passed, 5 s | Not tested |
+| `doctor` finds every part | Passed | See Actions |
+| Import, transcript, plan | Passed | See Actions |
+| Edits appear one by one in the live panel | Passed | See Actions |
+| Voice clean-up, music ducking, effects, loudness | Passed, -14.2 LUFS, -1.3 dBTP | See Actions |
+| Animated graphics in the export | Passed | See Actions |
+| A revision renders only the changed part | Passed, 1 rendered and 6 reused | See Actions |
+| Words in the export are where the timeline says | Passed, 17 ms median | See Actions |
+| Real phone footage, 45 s vertical reel | Passed | Not tested |
+| Panel pages, upload, pause, undo, send back | Passed | Not tested |
+| Uninstall keeps videos | Passed | Not tested |
+
+## Not tested yet
+
+- Windows 11, Windows on ARM, and NVIDIA or Intel encoders
+- Installing with a second Claude account, and the plugin route
+- `--with-stems`
+- HDR footage, and videos longer than a few minutes
+- Checksums: the Windows FFmpeg, Node.js, uv and face-model downloads are verified. The macOS FFmpeg host publishes no checksum, so that download is only protected by HTTPS and a test that it runs.
