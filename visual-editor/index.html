@@ -55,8 +55,8 @@
           <a id="final" class="final" hidden>Watch the finished video</a>
         </aside>
         <div class="tl">
-          <div class="tltools"><span id="sel">Nothing selected</span><button data-t="split">Split</button><button data-t="left">◂ Move</button><button data-t="right">Move ▸</button><button data-t="del">Delete</button><label class="follow"><input type="checkbox" id="follow" checked> Follow Claude</label><input id="zoom" type="range" min="0" max="100" value="0" aria-label="Timeline zoom"></div>
-          <div class="tracks"><div class="names"><span></span><span>VID</span><span>B-ROLL</span><span>FX</span><span>TEXT</span><span>SFX</span><span>MUSIC</span><span>AUD</span></div><div id="scroll"><div id="lanes"><canvas id="ruler"></canvas><div id="cells"></div><div class="lane" id="l-vid"></div><div class="lane" id="l-broll"></div><div class="lane" id="l-fx"></div><div class="lane" id="l-text"></div><div class="lane" id="l-sfx"></div><div class="lane" id="l-music"></div><div class="lane" id="l-aud"></div><div id="head"></div></div></div></div>
+          <div class="tltools"><span id="sel">Nothing selected</span><button data-t="split">Split</button><button data-t="left">◂ Move</button><button data-t="right">Move ▸</button><button data-t="del">Delete</button><label class="follow"><input type="checkbox" id="follow" checked> Follow Claude</label><span class="zoomer"><button id="zoomout" title="Zoom out (−)" aria-label="Zoom out">−</button><input id="zoom" type="range" min="0" max="100" step="any" value="0" aria-label="Timeline zoom"><button id="zoomin" title="Zoom in (+). Ctrl and mouse wheel also works" aria-label="Zoom in">＋</button><button id="zoomfit" title="Show the whole video" disabled>Fit</button></span></div>
+          <div class="tracks"><div class="names"><span></span><span>VID</span><button data-k="broll" title="Add b-roll or an overlay">B-ROLL<b>＋</b></button><button data-k="effects" title="Add an effect">FX<b>＋</b></button><button data-k="text" title="Add a text card">TEXT<b>＋</b></button><button data-k="sfx" title="Add a sound">SFX<b>＋</b></button><button data-k="music" title="Add music">MUSIC<b>＋</b></button><span>AUD</span></div><div id="scroll"><div id="lanes"><canvas id="ruler"></canvas><div id="cells"></div><div class="lane" id="l-vid"></div><div class="lane" id="l-broll"></div><div class="lane" id="l-fx"></div><div class="lane" id="l-text"></div><div class="lane" id="l-sfx"></div><div class="lane" id="l-music"></div><div class="lane" id="l-aud"></div><div id="head"></div></div></div></div>
         </div>
       </div>
     </section>
@@ -66,6 +66,7 @@
     <section id="p-exports" class="page" hidden><header class="crumb"><span>My library</span><b>Exports</b></header><div id="outs" class="list glass"></div></section>
   </main>
 </div>
+<div id="capedit" class="glass" role="dialog" aria-label="Caption words" hidden></div>
 <div id="toast" role="status"></div><svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="fxf" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"></filter></svg>
 <svg width="0" height="0" style="position:absolute"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></symbol>

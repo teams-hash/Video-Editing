@@ -61,10 +61,20 @@ Not built in: telling speakers apart, replacing backgrounds, stabilising shaky f
 
 When Claude is done, open **Customize** in the panel. Everything you do there is saved, can be undone, and shows in the preview exactly as it will export.
 
-- **Add** b-roll, photo overlays, text cards, effects, transitions, sounds and music. Click to add at the playhead, or drag onto the timeline. You can also drop files in from your computer.
+- **Add** b-roll, photo overlays, text cards, effects, transitions, sounds and music. Click to add at the playhead, or drag onto the exact spot on the timeline. You can also drop files in from your computer.
 - **Adjust** by dragging: move and trim on the timeline, place and resize photos on the picture. Click anything to see its settings.
 - **Brand Nat styles:** pick from picture cards, or paste codes such as `H10 C1 X5 S2`. 39 styles apply with one click, some in a simpler form that says what is left out. *Ask Claude* sends the others to Claude as a note. The guide's own pictures, all its styles and descriptions appear if you have the `brand-nat-styles` skill.
 - **Your own sounds:** `video-editor config sfxDirs "[\"D:/My sounds\"]"` adds a folder to the Sounds tab without copying it.
+
+### The timeline
+
+![The timeline, zoomed in with a caption open](docs/images/timeline.png)
+
+- **Zoom** with − and ＋, the slider, or Ctrl and the mouse wheel. *Fit* shows the whole video. The mouse wheel alone scrolls along.
+- **Add in place:** press ＋ beside a row, then drag a clip, photo, effect, text card, sound or song onto it. A yellow label shows the time. Transitions jump to the nearest cut.
+- **Move and trim** by dragging. Items snap to cuts, other items and the playhead. Hold Alt to place freely. Drag a clip along the VID row to change the order.
+- **Captions:** click one to open its words. × removes a word, typing corrects it, and a crossed-out word goes back with a click. The voice does not change.
+- **Keys:** Delete removes, S splits, + and − zoom, Space plays, Ctrl+Z undoes.
 
 ### Captions
 

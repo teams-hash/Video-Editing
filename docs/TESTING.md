@@ -5,13 +5,13 @@ Only things that were actually run are marked as passed.
 ## Run the tests yourself
 
 ```
-npm test             # 17 tests of the edit logic, FFmpeg renders, sync, colour, undo
+npm test             # 18 tests of the edit logic, FFmpeg renders, sync, colour, undo
 npm run acceptance   # the whole product, from raw video to checked export
 ```
 
 `acceptance` makes a talking clip with the computer's own voice. It then imports and transcribes it, writes a plan, applies edits while watching the live panel, mixes sound, renders, makes a revision, and lets Whisper listen to the export to measure sync. It needs no footage and takes about a minute.
 
-`.github/workflows/clean-computers.yml` does the same on new GitHub computers (Windows, Apple Silicon Mac, Intel Mac) with only the operating system's own tools available. The results are on the repository's **Actions** page. Last full run: commit `7805db5` on 2026-12-23 passed on all three. That run was before client folders were added.
+`.github/workflows/clean-computers.yml` does the same on new GitHub computers (Windows, Apple Silicon Mac, Intel Mac) with only the operating system's own tools available. The results are on the repository's **Actions** page. Last full run: commit `7805db5` on 2026-12-23 passed on all three. That run was before client folders, caption fonts and the new timeline were added. The two runs after it had no Apple Silicon Mac: GitHub did not supply one for the first, and the second was still waiting when this was written.
 
 ## Results
 
@@ -29,6 +29,7 @@ npm run acceptance   # the whole product, from raw video to checked export
 | Real phone footage, 45 s vertical reel | Passed | Not tested |
 | Panel pages, upload, pause, undo, send back | Passed | Not tested |
 | Customize: add, drag, trim, resize, own sound, style codes, export | Passed, driven with a real mouse in Chrome | Not tested |
+| Timeline: zoom, drop every kind of item on its spot, snap, reorder clips, delete, remove and put back caption words | Passed, driven with a real mouse in Chrome | Not tested |
 | 11 effects and 4 overlay types look the same in the preview and the export | Passed, 16 moments compared | Not tested |
 | Client folders: brand on a new edit, copy a look, references, logo in the export | Passed | Not tested |
 | 27 caption styles look the same in the preview and the export | Passed, caption edges within about 2 px at half size, up to 4 px on thick shadows | Not tested |

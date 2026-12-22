@@ -96,7 +96,7 @@ Every command prints `NOTE FROM THE USER` when they typed something in the panel
 
 ## After you are done, it is theirs
 
-When you hand over an edit, tell the person they can open **Customize** in the panel to add b-roll, photos, text, effects, sounds, music and styles, drag things on the timeline or the picture, and press Export. They may do this while you work or days later. So always run `ve status` before you touch a project again, build on what they changed, and never redo or remove something they added unless they ask. A note such as "Please build Brand Nat style C9 here" comes from the Ask Claude button.
+When you hand over an edit, tell the person they can open **Customize** in the panel to add b-roll, photos, text, effects, sounds, music and styles, drag things on the timeline or the picture, zoom the timeline, click a caption to remove or correct its words, and press Export. They may do this while you work or days later. So always run `ve status` before you touch a project again, build on what they changed, and never redo or remove something they added unless they ask. A note such as "Please build Brand Nat style C9 here" comes from the Ask Claude button.
 
 ## Revisions
 

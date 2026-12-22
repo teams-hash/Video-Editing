@@ -81,3 +81,7 @@ test("caption fonts and styles: every font has a licence, every style draws, box
   const p = go(fresh(), { op: "caption.on", preset: "clean" }); go(p, { op: "caption.style", box: "word", boxColor: "#ff0000", keyFont: "Pacifico" }); assert.equal(p.captions.style.box, "word");
   for (const o of [{ box: "x" }, { boxColor: "red}" }, { keyFont: "Nope" }, { glow: 900 }]) assert.throws(() => applyOp(p, { op: "caption.style", ...o }, ctx)); assert.throws(() => saveLook({ kind: "captions", name: "zz", look: { ...ctx.captionStyles.clean, glow: 99 } }, { fonts: F, builtIn: { captions: {}, voices: {} } }), /Glow/);
 });
+test("caption words can be removed and put back", () => {
+  const p = go(fresh(), { op: "caption.on", preset: "clean" }), said = () => R(p).captions.flatMap((c) => c.words.map((w) => w.i)), all = said(); go(p, { op: "caption.hide", from: 0, to: 3 }); assert.deepEqual(said(), all.filter((i) => i > 3)); go(p, { op: "caption.show", words: [1, 2] }); assert.deepEqual(said(), all.filter((i) => i > 3 || i === 1 || i === 2)); assert.deepEqual(p.captions.hide.map((h) => [h.from, h.to]), [[0, 0], [3, 3]]);
+  go(p, { op: "caption.fix", word: 5, text: "" }, { op: "caption.show", words: [0, 3, 5] }); assert.deepEqual(said(), all); assert.equal(p.captions.hide.length, 0); go(p, { op: "caption.fix", word: 1, text: "Kept" }, { op: "caption.hide", from: 1, to: 1 }, { op: "caption.show", words: [1] }); assert.equal(R(p).captions[0].words.find((w) => w.i === 1).text, "Kept");
+});

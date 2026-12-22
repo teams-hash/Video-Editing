@@ -287,6 +287,12 @@ export const OPS = {
     if (a.clear) p.captions.hide = []; else p.captions.hide.push({ src: mainSrc(p, a.src), from: num(a.from, "from"), to: num(a.to, "to") });
     return { label: a.clear ? "Showing all captions" : "Hid captions on some words", touched: ["captions"] };
   } },
+  "caption.show": { help: "{words:[index,...], src?} put removed caption words back", run(p, a) {
+    const src = mainSrc(p, a.src), k = new Set(need(a.words, "words").map((i) => num(i, "word"))), c = p.captions;
+    for (const i of k) if (c.fixes[`${src}:${i}`] === "") delete c.fixes[`${src}:${i}`];
+    c.hide = c.hide.flatMap((h) => { if (h.src !== src || ![...k].some((i) => i >= h.from && i <= h.to)) return [h]; const out = []; let s = null; for (let i = h.from; i <= h.to + 1; i++) { const keep = i <= h.to && !k.has(i); if (keep && s === null) s = i; if (!keep && s !== null) { out.push({ ...h, from: s, to: i - 1 }); s = null; } } return out; });
+    return { label: `Put back ${k.size} caption word${k.size === 1 ? "" : "s"}`, touched: ["captions"] };
+  } },
   "music.add": { help: "{file, gain?=-12 (dB relative to the voice), start?=0, in?=0, duck?=8 (extra dB down under speech), fadeIn?, fadeOut?}", run(p, a, ctx) {
     const m = { id: uid(p.audio.music, "m"), file: ctx.asset ? ctx.asset(need(a.file, "file"), "music") : a.file, gain: num(a.gain ?? -12, "gain"), start: num(a.start ?? 0, "start"), in: num(a.in ?? 0, "in"), duck: num(a.duck ?? 8, "duck"), fadeIn: num(a.fadeIn ?? 0.5, "fadeIn"), fadeOut: num(a.fadeOut ?? 1.5, "fadeOut"), ...(a.dur && { dur: num(a.dur, "dur") }) };
     p.audio.music.push(m); return { label: `Music ${m.file.split(/[\\/]/).pop()} at ${m.gain} dB`, touched: [m.id] };
