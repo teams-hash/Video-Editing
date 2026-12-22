@@ -5,7 +5,7 @@ Only things that were actually run are marked as passed.
 ## Run the tests yourself
 
 ```
-npm test             # 13 tests of the edit logic, FFmpeg renders, sync, colour, undo
+npm test             # 15 tests of the edit logic, FFmpeg renders, sync, colour, undo
 npm run acceptance   # the whole product, from raw video to checked export
 ```
 

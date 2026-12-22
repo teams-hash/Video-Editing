@@ -62,6 +62,7 @@ Write the operations of one plan step to a JSON file and run `ve apply <file>`. 
 | Transition into a clip | `clip.transition {id,type,dur}` |
 | Captions | `caption.on {preset}` · `caption.style {scale:1.2}` · `caption.fix {word,text}` · `caption.emphasis {words:[…]}` |
 | B-roll | `ve import <files>`, then `broll.add {src,word,untilWord or dur,mode:"full"/"split"/"pip"}` |
+| The person's own looks | `ve library captions` and `ve library voices` list them with the built-in ones; use them by name |
 | Photo or clip floating on the picture | `broll.add {src,word,dur,mode:"overlay",x,y,w,rotate,frame:"polaroid",anim:"pop"}` (x, y = centre, all 0 to 1) |
 | Effects | `effect.add {type,word,dur,amount}`, or `{type,whole:true}` for a look; `ve library effects` |
 | Brand Nat styles | `style.apply {code:"H10",word}`; `ve library styles` |

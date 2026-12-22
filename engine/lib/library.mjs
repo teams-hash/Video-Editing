@@ -4,6 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { HOME, config, readJson } from "./paths.mjs";
 import { STYLES } from "./styles.mjs";
+import { myLooks } from "./looks.mjs";
 
 export const AUDIO_EXT = /\.(wav|mp3|m4a|flac|ogg|aac)$/i;
 export const VIDEO_EXT = /\.(mp4|mov|mkv|webm|m4v|avi|mts|m2ts)$/i;
@@ -57,8 +58,9 @@ export function fonts() {
   for (const f of walk(path.join(HOME, "assets/fonts"), /\.ttf$/i)) { const x = readFont(f); fontCache[x.family] = x; }
   return fontCache;
 }
-export const captionStyles = () => readJson(path.join(HOME, "config/caption-styles.json"));
-export const voicePresets = () => readJson(path.join(HOME, "assets/voice-presets/presets.json"));
+export const builtIn = () => ({ captions: readJson(path.join(HOME, "config/caption-styles.json")), voices: readJson(path.join(HOME, "assets/voice-presets/presets.json")) });
+export const captionStyles = () => ({ ...builtIn().captions, ...myLooks().captions });
+export const voicePresets = () => ({ ...builtIn().voices, ...myLooks().voices });
 export function templates() {
   const out = {}, dir = path.join(HOME, "hyperframes/templates");
   for (const d of fs.readdirSync(dir)) { const f = path.join(dir, d, "template.json"); if (fs.existsSync(f)) out[d] = readJson(f); }

@@ -5,7 +5,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { HOME, USER_DIR, WIN, config, readJson, writeJson, workspace, ensureWorkspace } from "./paths.mjs";
 import { Project, listProjects } from "./store.mjs";
-import { fonts, templates, captionStyles, voicePresets, list, styles, soundKind, nice, guideDir, assetPath, VIDEO_EXT, IMAGE_EXT, AUDIO_EXT } from "./library.mjs";
+import { saveLook, deleteLook } from "./looks.mjs";
+import { builtIn, fonts, templates, captionStyles, voicePresets, list, styles, soundKind, nice, guideDir, assetPath, VIDEO_EXT, IMAGE_EXT, AUDIO_EXT } from "./library.mjs";
 import { composition } from "./graphics.mjs";
 import { resolveTimeline } from "./resolve.mjs";
 import { audioKey } from "./audio.mjs";
@@ -98,6 +99,7 @@ export function serve(ws = workspace()) {
       return json({ projects: ps, raw: files(ws.RAW, VIDEO_EXT), exports: files(ws.EXPORTS, VIDEO_EXT), workspace: ws.root });
     }
     if (seg[0] === "library") return json({ sfx: list("sfx").map((f) => ({ ref: f, name: nice(f), kind: soundKind(f) })), music: list("music").map((f) => ({ ref: f, name: nice(f), kind: "Music" })), styles: styles(), guide: !!guideDir(), captions: captionStyles(), voices: voicePresets(), templates: templates(), fonts: fonts(), lineHeight });
+    if (seg[0] === "look" && req.method === "POST") { const b = await body(req); if (b.remove) { deleteLook(b); return json({ ok: true }); } return json({ name: saveLook(b, { fonts: fonts(), builtIn: builtIn() }) }); }
     // Files the person can add: what is in RAW and the b-roll folders. Nothing outside those can be read or imported.
     const pool = () => [...["RAW"].flatMap((k) => fs.readdirSync(ws[k]).map((f) => path.join(ws[k], f))), ...list("broll")].filter((f) => VIDEO_EXT.test(f) || IMAGE_EXT.test(f));
     if (seg[0] === "files") return json(pool().map((f) => ({ ref: f, name: path.basename(f), kind: IMAGE_EXT.test(f) ? "image" : "video", at: fs.statSync(f).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 400));

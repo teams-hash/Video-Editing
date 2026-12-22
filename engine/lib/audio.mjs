@@ -19,7 +19,7 @@ async function pcm(dir, name, args, id) {
 // Cleaned dialogue for a whole source, made once per source and preset. Levelled to -18 LUFS first so presets behave the same on quiet and loud recordings.
 export async function voicePcm(proj, src, ws) {
   const file = sourcePath(src, ws), preset = proj.voice, an = proj.project.analysis(src.id) || {};
-  const chain = voicePresets()[preset]?.chain ?? "", lvl = an.loudness?.lufs != null ? Math.max(-20, Math.min(40, -18 - an.loudness.lufs)) : 0;
+  const chain = proj.chain ?? voicePresets()[preset]?.chain ?? "", lvl = an.loudness?.lufs != null ? Math.max(-20, Math.min(40, -18 - an.loudness.lufs)) : 0;
   const af = ["aresample=async=1:first_pts=0", `volume=${lvl.toFixed(2)}dB`, chain, "alimiter=limit=0.95:level=false:latency=true"].filter(Boolean).join(",");
   return pcm(proj.dir, `voice-${src.id}`, ["-i", file, "-map", "0:a:0", "-af", af], { af, fp: src.fingerprint, r: R });
 }
@@ -39,7 +39,7 @@ export async function mix(proj, project, tl, ws, { log = () => {} } = {}) {
   const dir = proj.p("cache/audio"); fs.mkdirSync(dir, { recursive: true });
   const k = audioKey(project, tl), out = path.join(dir, `mix-${k}.wav`), meta = path.join(dir, `mix-${k}.json`);
   if (fs.existsSync(out) && fs.existsSync(meta)) return { file: out, key: k, ...JSON.parse(fs.readFileSync(meta)) };
-  const env = { dir, voice: project.audio.voice.preset, project: proj };
+  const env = { dir, voice: project.audio.voice.preset, chain: project.audio.voice.chain, project: proj };
   const total = Math.round(tl.duration * R), fds = [], open = (f) => { const d = fs.openSync(f, "r"); fds.push(d); return d; };
   const at = (t) => Math.round(t * R), voices = [], srcFd = {};
   try {

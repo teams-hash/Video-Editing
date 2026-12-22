@@ -245,7 +245,7 @@ export const OPS = {
   } },
   "graphic.remove": { help: "{id}", run: (p, a) => remove(p.graphics, a.id, "graphic") },
   "caption.on": { help: "{preset?} turn captions on", run(p, a, ctx) {
-    if (a.preset) { const s = ctx.captionStyles?.[a.preset]; if (!s) throw new Error(`No caption preset "${a.preset}". Have: ${Object.keys(ctx.captionStyles || {}).join(", ")}`); p.captions.style = { ...s }; }
+    if (a.preset) { const s = ctx.captionStyles?.[a.preset]; if (!s) throw new Error(`No caption preset "${a.preset}". Have: ${Object.keys(ctx.captionStyles || {}).join(", ")}`); const { mine, ...look } = s; p.captions.style = look; }
     p.captions.enabled = true; return { label: `Captions on${a.preset ? ` (${a.preset})` : ""}`, touched: ["captions"] };
   } },
   "caption.off": { help: "{}", run(p) { p.captions.enabled = false; return { label: "Captions off", touched: ["captions"] }; } },
@@ -284,7 +284,7 @@ export const OPS = {
   "sfx.remove": { help: "{id}", run: (p, a) => remove(p.audio.sfx, a.id, "sfx") },
   "voice.set": { help: "{preset} dialogue clean-up: off, natural, broadcast, noisy-room", run(p, a, ctx) {
     if (ctx.voicePresets && !ctx.voicePresets[a.preset]) throw new Error(`No voice preset "${a.preset}". Have: ${Object.keys(ctx.voicePresets).join(", ")}`);
-    p.audio.voice.preset = need(a.preset, "preset"); return { label: `Voice: ${a.preset}`, touched: ["voice"] };
+    p.audio.voice.preset = need(a.preset, "preset"); const v = ctx.voicePresets?.[a.preset]; if (v?.mine) p.audio.voice.chain = v.chain; else delete p.audio.voice.chain; return { label: `Voice: ${a.preset}`, touched: ["voice"] };
   } },
   "loudness.set": { help: "{lufs?, tp?}", run(p, a) {
     if (a.lufs != null) p.audio.target.lufs = clamp(num(a.lufs, "lufs"), -30, -9); if (a.tp != null) p.audio.target.tp = clamp(num(a.tp, "tp"), -9, -0.5);

@@ -49,8 +49,15 @@ test("overlays and effects: placed, bounded, editable, and the preview maths set
   go(p, { op: "broll.update", id: b.id, x: 0.2, y: 0.4, w: 0.3 }, { op: "effect.update", id: "e1", amount: 0.5 }, { op: "effect.remove", id: "e2" }); assert.equal(R(p).broll[0].x, 0.2); assert.equal(R(p).effects.length, 1);
   for (const o of [{ op: "effect.add", type: "sparkle", at: 1 }, { op: "broll.update", id: b.id, frame: "hexagon" }, { op: "broll.update", id: b.id, w: "big" }]) assert.throws(() => applyOp(structuredClone(p), o, ctx));
 });
+test("every one-click style has a picture", async () => { const { artCodes } = await import("../visual-editor/styleart.js"); assert.deepEqual(Object.keys(STYLES).filter((c) => !artCodes.includes(c)), []); });
 test("every one-click style applies, and a new opening title replaces the old one", () => {
   for (const [code, s] of Object.entries(STYLES)) { const p = go(fresh(), { op: "clip.split", at: 5 }, { op: "graphic.add", template: "keyword", params: { text: "Hi" }, at: 3, dur: 1 }); go(p, { op: "style.apply", code, at: 4, ...(s.media && { src: "cut" }) }); R(p); }
   const p = go(fresh(), { op: "style.apply", code: "H10" }, { op: "style.apply", code: "H5" }, { op: "style.apply", code: "G5" }, { op: "style.apply", code: "G1" }); assert.deepEqual(p.graphics.map((g) => g.params.look), ["box"]); assert.ok(!p.effects.some((e) => e.type === "butter"));
   assert.throws(() => applyOp(fresh(), { op: "style.apply", code: "C9" }, ctx), /needs Claude/); assert.throws(() => applyOp(fresh(), { op: "style.apply", code: "V18" }, ctx), /photo or clip/);
+});
+test("your own looks are checked, saved apart from the built-in ones, and travel with the project", async () => {
+  const { voiceChain, saveLook } = await import("../engine/lib/looks.mjs"), lib = { fonts: fonts(), builtIn: { captions: { clean: {} }, voices: { off: {} } } };
+  assert.match(voiceChain({ noise: 12, warmth: 0, boxy: 2, clarity: 3, hiss: 0.4, even: 3 }), /^highpass=f=80,afftdn=nr=12.*acompressor/); assert.equal(voiceChain({ noise: 0, warmth: 0, boxy: 0, clarity: 0, hiss: 0, even: 1 }), "highpass=f=80");
+  const bad = (o, re) => assert.throws(() => saveLook(o, lib), re); bad({ kind: "captions", name: "clean", look: {} }, /built-in/); bad({ kind: "voices", name: "../x", look: {} }, /name/); bad({ kind: "voices", name: "ok", look: { noise: "1,volume=9" } }, /Noise removal/); bad({ kind: "captions", name: "ok", look: { font: "Nope" } }, /font/);
+  const own = { ...ctx, voicePresets: { ...ctx.voicePresets, mine: { chain: "highpass=f=99", mine: true } } }, p = fresh(); assert.match(applyOp(p, { op: "voice.set", preset: "mine" }, own).label, /mine/); assert.equal(p.audio.voice.chain, "highpass=f=99"); applyOp(p, { op: "voice.set", preset: "natural" }, own); assert.equal(p.audio.voice.chain, undefined);
 });

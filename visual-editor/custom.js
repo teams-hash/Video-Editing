@@ -1,6 +1,7 @@
 // Customize: the person's own hands on the edit. Everything here sends the same operations Claude uses.
 import { EFFECTS, FRAMES, ANIMS, brollRect, framePad, clamp } from "/shared/resolve.mjs";
 
+import { art, loadArt } from "./styleart.js";
 const TRANS = { dissolve: "Dissolve", blur: "Blur", zoomin: "Zoom through", slideleft: "Slide left", slideright: "Slide right", slideup: "Slide up", fadeblack: "Dip to black", flash: "Flash" };
 const FRAME_NAMES = { none: "No frame", rounded: "Rounded", polaroid: "Polaroid", border: "White border", circle: "Circle" };
 const ANIM_NAMES = { none: "None", fade: "Fade", pop: "Pop", slideup: "From below", slidedown: "From above", slideleft: "From the right", slideright: "From the left" };
@@ -69,7 +70,8 @@ export function custom(X) {
     box.append(el("h6", "", "Transition on the nearest cut"), cards(Object.entries(TRANS).map(([k, n]) => [n, "", () => { const c = near(); if (!c) throw new Error("There is no cut yet. Split the clip first"); return sendOp({ op: "clip.transition", id: c.id, type: k, dur: 0.35 }).then((r) => { if (r) { player.seek(Math.max(0, c.start - 0.4)); player.play(); } }); }])));
     const f = el("div", "fields"); f.append(field("Brightness", slider(-0.3, 0.3, 0.01, col.brightness, (v) => v.toFixed(2), set("brightness"))), field("Contrast", slider(0.6, 1.6, 0.01, col.contrast, (v) => v.toFixed(2), set("contrast"))), field("Colour", slider(0, 2, 0.01, col.saturation, (v) => v.toFixed(2), set("saturation")))); box.append(el("h6", "", "Whole video"), f);
   }
-  function styles(box) {
+  async function styles(box) {
+    await loadArt(X.lib.guide);
     const all = X.lib.styles, known = new Map(all.map((s) => [s.code, s])), form = el("form", "bar"), i = el("input", "q"); i.placeholder = "Paste codes, for example H10 C1 X5 S2"; i.setAttribute("aria-label", "Style codes");
     const go = el("button", "gold", "Apply"); form.append(i, go); if (X.lib.guide) { const a = el("a", "up", "Open the style guide"); a.href = "/guide/index.html"; a.target = "_blank"; form.append(a); }
     form.onsubmit = safe(async (e) => { e.preventDefault(); const codes = [...new Set((i.value.toUpperCase().match(/\b[HCLPVBXMSG]\d{1,2}\b/g) || []))]; if (!codes.length) throw new Error("No style codes found. They look like H10 or C1"); const bad = codes.filter((c) => !known.has(c)), ask = [], need = []; let n = 0; const sorry = [];
@@ -78,8 +80,9 @@ export function custom(X) {
         if (ask.length) await askClaude(ask); } finally { go.disabled = false; }
       i.value = ""; toast([`${n} applied`, ask.length && `${ask.join(", ")} sent to Claude`, need.length && `${need.join(", ")}: press Choose photo below`, bad.length && `${bad.join(", ")} not in the guide`, ...sorry].filter(Boolean).join(" · ")); });
     const groups = ["Ready", ...new Set(all.map((s) => s.group))], chips = el("div", "chips sm"), list = el("div", "styles"), q = search("styles", () => draw(), "Search styles");
-    const draw = () => list.replaceChildren(...all.filter((s) => ((find.group ||= "Ready") === "Ready" ? s.ready : s.group === find.group) && hit("styles", s.code, s.name, s.note)).map((s) => { const d = el("div"), t = el("div"); t.append(el("b", "", s.name), el("small", "", s.note.length > 130 ? s.note.slice(0, 128) + "…" : s.note)); if (s.near) t.append(el("small", "near", `One click makes a simpler version: ${s.near}.`));
-      d.append(el("i", "code", s.code), t, s.ready ? btn(s.media ? "Choose photo" : "Apply", async () => { if (s.media) { pickFor = s.code; tab = "photo"; return shelf(); } added(await sendOp({ op: "style.apply", code: s.code, ...(s.code[0] === "H" ? {} : { at: +player.t.toFixed(3) }) })); }, "gold") : btn("Ask Claude", async () => { await askClaude([s.code]); toast(`Claude will build ${s.code} at this moment`); })); return d; }));
+    const draw = () => list.replaceChildren(...all.filter((s) => ((find.group ||= "Ready") === "Ready" ? s.ready : s.group === find.group) && hit("styles", s.code, s.name, s.note)).map((s) => {
+      const d = el("article"), p = el("div", "pic"), t = el("div", "what"); p.innerHTML = art(s); t.append(el("i", "code", s.code), el("b", "", s.name), el("small", "", s.note)); t.title = s.note; if (s.near) t.append(el("small", "near", `One click: ${s.near}.`));
+      d.append(p, t, s.ready ? btn(s.media ? "Choose photo" : "Apply", async () => { if (s.media) { pickFor = s.code; tab = "photo"; return shelf(); } added(await sendOp({ op: "style.apply", code: s.code, ...(s.code[0] === "H" ? {} : { at: +player.t.toFixed(3) }) })); }, "gold") : btn("Ask Claude", async () => { await askClaude([s.code]); toast(`Claude will build ${s.code} at this moment`); })); return d; }));
     for (const g of groups) { const b = el("button", (find.group || "Ready") === g ? "on" : "", g === "Ready" ? "One click" : g); b.onclick = () => { find.group = g; [...chips.children].forEach((c) => c.classList.toggle("on", c === b)); draw(); }; chips.append(b); }
     box.append(form, chips, q, list); draw();
   }
