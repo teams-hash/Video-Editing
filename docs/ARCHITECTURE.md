@@ -23,7 +23,7 @@
 | Folder | Holds |
 |---|---|
 | `bin/`, `engine/` | Commands and the editing engine |
-| `visual-editor/` | The panel: plain HTML, CSS and JavaScript, with no build step. `timeline.js` holds zoom, snapping, dropping and caption words |
+| `visual-editor/` | The panel: plain HTML, CSS and JavaScript, with no build step. `timeline.js` holds zoom, snapping, dropping and caption words. `onpicture.js` moves and resizes things on the preview |
 | `hyperframes/templates/` | Animated graphics |
 | `config/` | Caption styles, transitions, export presets, defaults |
 | `assets/` | Fonts, voice presets, the sound library |

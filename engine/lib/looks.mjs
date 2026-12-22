@@ -9,7 +9,7 @@ const N = (v, lo, hi, what) => { const n = +v; if (v === null || v === "" || !Nu
 const HEX = (v, what) => { if (!/^#[0-9a-f]{6}$/i.test(v)) throw new Error(`${what} must be a colour such as #FFE100`); return v.toUpperCase(); };
 export function checkCaptionExtras(s) {
   const o = {}, has = (k) => s[k] !== undefined && s[k] !== null, one = (k, l, what) => { if (has(k)) { if (!l.includes(s[k])) throw new Error(`${what} must be one of: ${l.filter(Boolean).join(", ")}, or empty`); o[k] = s[k]; } }, num = (k, lo, hi, what) => { if (has(k)) o[k] = N(s[k], lo, hi, what); };
-  one("box", ["", "word", "line"], "Box"); one("move", ["", "rise", "zoom", "fade"], "Movement"); num("boxOpacity", 0.1, 1, "Box strength"); num("glow", 0, 30, "Glow"); num("grow", 1, 1.5, "Grow"); num("spacing", -4, 20, "Letter spacing"); num("keyScale", 0.7, 1.8, "Key word size");
+  one("box", ["", "word", "line"], "Box"); one("move", ["", "rise", "zoom", "fade"], "Movement"); num("x", 0, 1, "Side to side"); num("boxOpacity", 0.1, 1, "Box strength"); num("glow", 0, 30, "Glow"); num("grow", 1, 1.5, "Grow"); num("spacing", -4, 20, "Letter spacing"); num("keyScale", 0.7, 1.8, "Key word size");
   for (const [k, w] of [["boxColor", "Box colour"], ["glowColor", "Glow colour"]]) if (has(k)) o[k] = HEX(s[k], w); if (has("autoKey")) o.autoKey = !!s.autoKey; if (has("keyFont")) o.keyFont = String(s.keyFont); return o;
 }
 // Only what differs from the default is stored, so plain looks stay plain.

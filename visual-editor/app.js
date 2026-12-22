@@ -1,9 +1,10 @@
-import { resolveTimeline, viewRect, clipZoomAt, brollRect, splitSpeakerY, clamp, overlayAt, framePad, frameRadius, effectMatrix, effectMotion, isMotion, EFFECTS } from "/shared/resolve.mjs";
+import { resolveTimeline, viewRect, clipZoomAt, brollRect, splitSpeakerY, clamp, overlayAt, framePad, frameRadius, effectMatrix, effectMotion, isMotion, EFFECTS, placeCss } from "/shared/resolve.mjs";
 import { custom } from "./custom.js";
 import { myLooksPage } from "./looks.js";
 import { clientsPage } from "./clients.js";
 import { paintCaption } from "./captions.js";
 import { timeline } from "./timeline.js";
+import { onPicture } from "./onpicture.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -122,12 +123,12 @@ const player = (() => {
     $("#vids").style.transform = split ? `translateY(${H * 0.75 - splitSpeakerY(P.sources[c.src].focus?.y ?? 0.42, H)}px)` : "";
     for (const [id, o] of brolls) if (!act.some((b) => b.id === id && b.src === o.src)) { o.box.remove(); brolls.delete(id); }
     for (const b of act) { const s = P.sources[b.src]; let o = brolls.get(b.id); if (!o) { const box = el("div", "b"), inner = el("div"), m = s.kind === "image" ? new Image() : mk(); m.src = media(b.src); inner.append(m); box.append(inner); $("#over").append(box); brolls.set(b.id, (o = { box, inner, m, src: b.src })); } const R = brollRect(b, s, W, H), on = tt >= b.start, p = clamp((tt - b.start) / (b.end - b.start), 0, 1), z = (b.zoom?.from ?? 1) + ((b.zoom?.to ?? 1) - (b.zoom?.from ?? 1)) * p; const ov = b.mode === "overlay", A2 = ov ? overlayAt(b, tt, W, H) : null, Pd = ov ? framePad(b, R) : { a: 0, b: 0 }, rr = ov ? frameRadius(b, R) + "px" : "0"; Object.assign(o.box.style, { left: R.x - Pd.a + "px", top: R.y - Pd.a + "px", width: R.w + 2 * Pd.a + "px", height: R.h + Pd.a + Pd.b + "px", zIndex: TL.broll.indexOf(b), visibility: on ? "visible" : "hidden", background: Pd.a ? "#fff" : "none", borderRadius: rr, transform: ov ? `translate(${A2.dx}px,${A2.dy}px) scale(${A2.s}) rotate(${b.rotate || 0}deg)` : "", opacity: ov ? A2.o * (b.opacity ?? 1) : b.fade ? clamp(Math.min((tt - b.start) / b.fade, (b.end - tt) / b.fade), 0, 1) : 1 }); Object.assign(o.inner.style, { position: "absolute", overflow: "hidden", left: Pd.a + "px", top: Pd.a + "px", width: R.w + "px", height: R.h + "px", borderRadius: rr }); place(o.m, s, R.w, R.h, ov ? 1 : z, ov ? 0.5 : s.focus?.x ?? 0.5, ov ? 0.5 : s.focus?.y ?? 0.5); if (s.kind !== "image") sync(o.m, b.in + Math.max(0, tt - b.start), 1, playing && on); }
-    effects(tt, f, c, W, H); C.hold();
+    effects(tt, f, c, W, H);
     // graphics: the live HyperFrames page, moved to this moment
     const gs = TL.graphics.filter((g) => tt >= g.start - 1.5 && tt < g.end);
     for (const [k, fr] of frames) if (!gs.some((g) => gkey(g) === k)) { fr.remove(); frames.delete(k); }
-    for (const g of gs) { const k = gkey(g); let fr = frames.get(k); if (!fr) { fr = document.createElement("iframe"); fr.style.width = W + "px"; fr.style.height = H + "px"; fr.title = g.template; fr.src = `/gfx/${pid}/${g.id}/index.html?${encodeURIComponent(k).slice(0, 400)}`; fr.onload = () => { fr.contentDocument.fonts?.ready.then(() => draw()); }; $("#gfx").append(fr); frames.set(k, fr); } fr.style.visibility = tt >= g.start ? "visible" : "hidden"; try { fr.contentWindow.__timelines?.main?.time(clamp(tt - g.start, 0, g.end - g.start - 0.001)); } catch {} }
-    captions(tt, P.captions.style, H);
+    for (const g of gs) { const k = gkey(g); let fr = frames.get(k); if (!fr) { fr = document.createElement("iframe"); fr.style.width = W + "px"; fr.style.height = H + "px"; fr.title = g.template; fr.src = `/gfx/${pid}/${g.id}/index.html?${encodeURIComponent(k).slice(0, 400)}`; fr.onload = () => { fr.contentDocument.fonts?.ready.then(() => { fr.contentWindow?.__rebuild?.(); fr.dataset.ready = 1; draw(); }); }; /* text is measured again once its font is here, as in the export */ $("#gfx").append(fr); frames.set(k, fr); } const spot = fr.contentDocument?.getElementById("put"); if (spot) spot.style.transform = placeCss(g, W, H); fr.style.visibility = tt >= g.start ? "visible" : "hidden"; try { fr.contentWindow.__timelines?.main?.time(clamp(tt - g.start, 0, g.end - g.start - 0.001)); } catch {} }
+    captions(tt, P.captions.style, H); O.draw();
     $("#clock").textContent = `${mmss(tt)} / ${mmss(TL.duration)}`; const x = tt * pps; $("#head").style.left = x + "px"; if (playing) { const sc = $("#scroll"); if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = x - 60; }
   }
   // Effects on footage and b-roll, with the same numbers the export uses.
@@ -162,6 +163,7 @@ const player = (() => {
     pause() { if (!playing) return; t = now(); playing = false; audio.pause(); $("#play use").setAttribute("href", "#i-play2"); $("#play").setAttribute("aria-label", "Play"); draw(); },
     toggle() { playing ? api_.pause() : api_.play(); }, seek(x) { t = clamp(x, 0, Math.max(0, (TL?.duration || 0) - 0.03)); $("#true").hidden = true; if (playing) { base = t; stamp = performance.now(); if (ready) audio.currentTime = t; } draw(); },
     refresh() { capKey = ""; mains.forEach((m) => (m.clip = null)); if (t > (TL?.duration || 0)) t = 0; draw(); },
+    redraw() { draw(); }, frame: (g) => frames.get(gkey(g)),
     stale() { t = now(); base = t; stamp = performance.now(); ready = false; audio.pause(); }, setMix(u) { const a = new URL(u, location.href).href; if (a === want && ready) return; t = now(); base = t; stamp = performance.now(); ready = false; want = a; audio.src = a; audio.load(); }, set muted(m) { audio.muted = m; }, get muted() { return audio.muted; }, debug: () => ({ t: now(), ready, playing, audio: audio.currentTime, main: mains.map((m) => ({ clip: m.clip, at: m.v.currentTime, vis: m.v.style.visibility, rs: m.v.readyState })) }),
   }; return api_;
 })(); window.player = player;
@@ -230,7 +232,8 @@ addEventListener("keydown", (e) => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.t
 
 const looks = myLooksPage({ $, el, api, toast, safe, sendOp, get S() { return S; }, get lib() { return lib; }, reload: () => loadLib() });
 function sources() { $("#sources").replaceChildren(...Object.values(S.project.sources).map((s) => { const d = el("div", "card"), t = el("span", "thumb"); thumbCss(t, pid, S.analysis[s.id]?.strip, s.id); if (s.kind === "image") { t.style.backgroundImage = `url("${media(s.id)}")`; } d.append(t, el("b", "", s.name), el("small", "", `${s.w || "–"}×${s.h || "–"} · ${s.kind === "image" ? "still" : mmss(s.duration)}`)); return d; })); }
-const C = custom({ Z, $, el, api, toast, safe, sendOp, player, select, find, KIND, mmss, thumbCss, media, get S() { return S; }, get TL() { return TL; }, makeLook: () => { go("looks"); looks.edit("captions"); }, get lib() { return lib; }, get clients() { return clients; }, get pid() { return pid; }, get sel() { return sel; }, get K() { return K; }, get pps() { return pps; }, reload: () => loadLib(), upload: uploadTo });
+const O = onPicture({ $, toast, safe, sendOp, player, find, KIND, select, openWords: (c) => Z.openWords(c), reflow: () => { TL = resolveTimeline(S.project, words, lib.fonts); }, get S() { return S; }, get TL() { return TL; }, get sel() { return sel; }, get K() { return K; } });
+const C = custom({ Z, P: O, $, el, api, toast, safe, sendOp, player, select, find, KIND, mmss, thumbCss, media, get S() { return S; }, get TL() { return TL; }, makeLook: () => { go("looks"); looks.edit("captions"); }, get lib() { return lib; }, get clients() { return clients; }, get pid() { return pid; }, get sel() { return sel; }, get K() { return K; }, get pps() { return pps; }, reload: () => loadLib(), upload: uploadTo });
 const loadLib = async () => { lib = await api("library"); $("#fonts").textContent = Object.values(lib.fonts).map((f) => `@font-face{font-family:"${f.family}";src:url("/fonts/${f.file}");ascent-override:${(f.winAscent / f.upm) * 100}%;descent-override:${(f.winDescent / f.upm) * 100}%;line-gap-override:0%}`).join(""); };
 const CL = clientsPage({ $, el, api, toast, safe, projectCard, go: (p) => go(p), upload: uploadTo, changed: () => home(), get lib() { return lib; } });
 $("#who").onchange = safe(async (e) => { const v = e.target.value; e.target.blur(); await api(`op?p=${pid}`, { op: "client.set", client: v || null }); await home(); C.client(); if (v) toast("Press Use brand to give this edit their look, or Save look to client to keep this one."); });

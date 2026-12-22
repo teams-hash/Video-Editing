@@ -249,28 +249,29 @@ export const OPS = {
     if (a.logo) { const S = p.sources[a.logo]; if (!S || S.kind !== "image") throw new Error("The logo must be an imported picture"); p.broll = p.broll.filter((b) => !b.logo); const id = uid(p.broll, "b"); p.broll.push({ id, src: a.logo, anchor: { abs: 0 }, in: 0, dur: 3600, mode: "overlay", logo: true, fade: 0, zoom: { from: 1, to: 1 }, x: { left: 0.15, middle: 0.5, right: 0.85 }[c.logoAt || "right"], y: 0.165, w: p.canvas.w > p.canvas.h ? 0.09 : 0.17, rotate: 0, frame: "none", anim: "none", opacity: 1 }); touched.push(id); }
     return { label: `${c.name}'s brand`, touched, note: missing.length ? `could not find ${missing.join(", ")}` : undefined };
   } },
-  "graphic.add": { help: "{template, params, word|at|srcT, dur|untilWord, hideCaptions?} animated HyperFrames overlay", run(p, a, ctx) {
+  "graphic.add": { help: "{template, params, word|at|srcT, dur|untilWord, hideCaptions?, dx?, dy?, scale?} animated HyperFrames overlay", run(p, a, ctx) {
     const tpl = ctx.templates?.[a.template]; if (ctx.templates && !tpl) throw new Error(`No template "${a.template}". Have: ${Object.keys(ctx.templates).join(", ")}`);
     const anchor = anchorFrom(p, a, ctx);
-    const g = { id: uid(p.graphics, "g"), template: need(a.template, "template"), params: { ...brandParams(p.brand, tpl), ...a.params }, anchor, dur: durFrom(p, a, anchor, ctx, tpl?.dur ?? 3), hideCaptions: a.hideCaptions ?? tpl?.hideCaptions ?? false };
+    const g = { id: uid(p.graphics, "g"), template: need(a.template, "template"), params: { ...brandParams(p.brand, tpl), ...a.params }, anchor, dur: durFrom(p, a, anchor, ctx, tpl?.dur ?? 3), hideCaptions: a.hideCaptions ?? tpl?.hideCaptions ?? false, ...placeOf(a) };
     p.graphics.push(g);
     return { label: `${g.template}: ${Object.values(g.params).filter((v) => typeof v === "string" && !v.startsWith("#"))[0] || ""}`.trim(), touched: [g.id] };
   } },
-  "graphic.update": { help: "{id, params?, dur?, word|at|srcT?}", run(p, a, ctx) {
+  "graphic.update": { help: "{id, params?, dur?, word|at|srcT?, dx?, dy?: move by a part of the frame (-1..1), scale?: 0.1 to 6}", run(p, a, ctx) {
     const g = get(p.graphics, a.id, "graphic"); if (a.params) a = { ...a, params: { ...g.params, ...a.params } };
-    return update(p, p.graphics, a, ctx, "graphic", ["params", "dur", "template", "hideCaptions"]);
+    const at = placeOf(a), r = update(p, p.graphics, { ...a, ...at }, ctx, "graphic", ["params", "dur", "template", "hideCaptions", "dx", "dy", "scale"]);
+    if (Object.keys(at).length === Object.keys(a).filter((k) => !["op", "id"].includes(k)).length) r.label = `${"scale" in at ? "Resized" : "Moved"} ${g.template} on the picture`; return r;
   } },
   "graphic.remove": { help: "{id}", run: (p, a) => remove(p.graphics, a.id, "graphic") },
   "caption.on": { help: "{preset?} turn captions on", run(p, a, ctx) {
-    if (a.preset) { const s = ctx.captionStyles?.[a.preset]; if (!s) throw new Error(`No caption preset "${a.preset}". Have: ${Object.keys(ctx.captionStyles || {}).join(", ")}`); const { mine, ...look } = s; p.captions.style = look; }
+    if (a.preset) { const s = ctx.captionStyles?.[a.preset]; if (!s) throw new Error(`No caption preset "${a.preset}". Have: ${Object.keys(ctx.captionStyles || {}).join(", ")}`); const { mine, ...look } = s, { x, y } = p.captions.style || {}; p.captions.style = x == null ? look : { ...look, x, y }; } // captions someone placed by hand stay there
     p.captions.enabled = true; return { label: `Captions on${a.preset ? ` (${a.preset})` : ""}`, touched: ["captions"] };
   } },
   "caption.off": { help: "{}", run(p) { p.captions.enabled = false; return { label: "Captions off", touched: ["captions"] }; } },
-  "caption.style": { help: "{size?, y?, color?, active?, font?, maxWords?, uppercase?, box?:word|line, boxColor?, boxOpacity?, glow?, glowColor?, grow?, spacing?, keyFont?, keyScale?, autoKey?, move?:rise|zoom|fade} or {scale:1.2}", run(p, a, ctx) {
+  "caption.style": { help: "{size?, y?, color?, active?, font?, maxWords?, uppercase?, box?:word|line, boxColor?, boxOpacity?, glow?, glowColor?, grow?, spacing?, keyFont?, keyScale?, autoKey?, move?:rise|zoom|fade} x?: 0..1, or {scale:1.2}", run(p, a, ctx) {
     const { op, scale, ...rest } = a, st = p.captions.style;
     for (const k of Object.keys(rest)) if (!(k in st) && !(k in CAPTION_EXTRAS)) throw new Error(`Unknown caption setting "${k}". Have: ${[...new Set([...Object.keys(st), ...Object.keys(CAPTION_EXTRAS)])].join(", ")}`);
     for (const f of [rest.font, rest.keyFont]) if (f && ctx.fonts && !ctx.fonts[f]) throw new Error(`No font "${f}". Have: ${Object.keys(ctx.fonts).join(", ")}`);
-    checkCaptionExtras(rest);
+    checkCaptionExtras(rest); for (const [k, lo, hi] of [["y", 0, 1], ["size", 8, 600]]) if (rest[k] != null && (num(rest[k], k) < lo || rest[k] > hi)) throw new Error(`${k} must be ${lo} to ${hi}`);
     Object.assign(st, rest); if (scale) st.size = Math.round(st.size * num(scale, "scale"));
     return { label: `Caption style: ${[...Object.entries(rest).map(([k, v]) => `${k} ${v}`), ...(scale ? [`size ${st.size}`] : [])].join(", ")}`, touched: ["captions"] };
   } },
@@ -333,6 +334,8 @@ function checkLook(b) {
   if (b.anim && !ANIMS.includes(b.anim)) throw new Error(`anim must be one of ${ANIMS.join(", ")}`);
   for (const [k, lo, hi] of [["x", -0.5, 1.5], ["y", -0.5, 1.5], ["w", 0.05, 1.5], ["rotate", -180, 180], ["opacity", 0, 1], ["fade", 0, 5]]) if (b[k] != null && !(num(b[k], k) >= lo && b[k] <= hi)) throw new Error(`${k} must be ${lo} to ${hi}`);
 }
+// Where a text card sits, checked: a wild number would lose it outside the frame.
+const placeOf = (a) => Object.fromEntries([["dx", -1.5, 1.5], ["dy", -1.5, 1.5], ["scale", 0.1, 6]].flatMap(([k, lo, hi]) => { if (a[k] == null) return []; if (num(a[k], k) < lo || a[k] > hi) throw new Error(`${k} must be ${lo} to ${hi}`); return [[k, +a[k]]]; }));
 const NUMERIC = ["dur", "in", "gain", "offset", "start", "duck", "fadeIn", "fadeOut"];
 function update(p, list, a, ctx, kind, keys) {
   for (const k of NUMERIC) if (keys.includes(k) && a[k] !== undefined && a[k] !== null) { num(a[k], k); if (k === "dur" && a.dur < 0.05) throw new Error("That is too short"); if (["in", "start"].includes(k) && a[k] < 0) throw new Error(`${k} cannot be below 0`); }

@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { HOME } from "./paths.mjs";
 import { run } from "./proc.mjs";
 import { fonts, templates } from "./library.mjs";
+import { placeCss } from "./resolve.mjs";
 
 const T = path.join(HOME, "hyperframes/templates");
 const HF = path.join(HOME, "node_modules/hyperframes/bin/hyperframes.mjs");
@@ -16,7 +17,8 @@ export function composition(proj, g, canvas) {
   const src = fs.readFileSync(path.join(T, g.template, "scene.html"), "utf8"), params = {};
   for (const [k, d] of Object.entries(meta.params)) params[k] = g.params?.[k] ?? d.default;
   const dur = Math.round((g.end - g.start || g.dur) * canvas.fps) / canvas.fps;
-  const key = crypto.createHash("sha1").update(JSON.stringify([2, src, params, dur, canvas])).digest("hex").slice(0, 16), dir = proj.p("cache/graphics", key);
+  const placed = placeCss(g, canvas.w, canvas.h);
+  const key = crypto.createHash("sha1").update(JSON.stringify([4, src, params, dur, canvas, placed])).digest("hex").slice(0, 16), dir = proj.p("cache/graphics", key);
   if (!fs.existsSync(path.join(dir, "index.html"))) {
     fs.mkdirSync(path.join(dir, "assets"), { recursive: true });
     fs.copyFileSync(GSAP, path.join(dir, "assets/gsap.min.js"));
@@ -25,13 +27,15 @@ export function composition(proj, g, canvas) {
     fs.writeFileSync(path.join(dir, "index.html"), `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=${canvas.w}, height=${canvas.h}">
 <script src="assets/gsap.min.js"></script><style>${face}
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:${canvas.w}px;height:${canvas.h}px;overflow:hidden;background:transparent}
-#root{position:absolute;inset:0;--u:${(Math.min(canvas.w, canvas.h) / 1080).toFixed(4)}px}#scene{position:absolute;inset:0}</style></head><body>
+#root{position:absolute;inset:0;--u:${(Math.min(canvas.w, canvas.h) / 1080).toFixed(4)}px}#scene,#put{position:absolute;inset:0}#put{transform-origin:50% ${+((Number.isFinite(+params.y) ? +params.y : 0.5) * 100).toFixed(3)}%;transform:${placed}}</style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${dur}" data-width="${canvas.w}" data-height="${canvas.h}"><div id="scene" class="clip" data-start="0" data-duration="${dur}" data-track-index="0">
 ${src.split("<!--script-->")[0]}</div></div>
 <script>window.__timelines=window.__timelines||{};(()=>{const P=${json},D=${dur},W=${canvas.w},H=${canvas.h},$=(s)=>document.querySelector(s),$$=(s)=>[...document.querySelectorAll(s)];
+const html=$("#scene").innerHTML,build=()=>{$("#scene").innerHTML=html;
+{const put=document.createElement("div");put.id="put";put.append(...[...$("#scene").children].filter((e)=>e.tagName!=="STYLE"&&!e.hasAttribute("data-bg")));$("#scene").append(put)}
 const text=(s,v)=>{const e=$(s);if(e){e.textContent=v;if(!v)e.remove()}};const tl=gsap.timeline({paused:true});
 ${src.split("<!--script-->")[1]}
-tl.set({}, {}, D);window.__timelines["main"]=tl;})();</script></body></html>`);
+tl.set({}, {}, D);window.__timelines["main"]=tl;};build();window.__rebuild=build;})();</script></body></html>`);
   }
   return { key, dir, dur, out: path.join(dir, "overlay.webm") };
 }

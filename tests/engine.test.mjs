@@ -85,3 +85,8 @@ test("caption words can be removed and put back", () => {
   const p = go(fresh(), { op: "caption.on", preset: "clean" }), said = () => R(p).captions.flatMap((c) => c.words.map((w) => w.i)), all = said(); go(p, { op: "caption.hide", from: 0, to: 3 }); assert.deepEqual(said(), all.filter((i) => i > 3)); go(p, { op: "caption.show", words: [1, 2] }); assert.deepEqual(said(), all.filter((i) => i > 3 || i === 1 || i === 2)); assert.deepEqual(p.captions.hide.map((h) => [h.from, h.to]), [[0, 0], [3, 3]]);
   go(p, { op: "caption.fix", word: 5, text: "" }, { op: "caption.show", words: [0, 3, 5] }); assert.deepEqual(said(), all); assert.equal(p.captions.hide.length, 0); go(p, { op: "caption.fix", word: 1, text: "Kept" }, { op: "caption.hide", from: 1, to: 1 }, { op: "caption.show", words: [1] }); assert.equal(R(p).captions[0].words.find((w) => w.i === 1).text, "Kept");
 });
+test("cards and captions can be placed and resized, and wild numbers are refused", () => {
+  const p = go(fresh(), { op: "graphic.add", template: "stat", params: {}, at: 0.5, dur: 1 }), id = p.graphics.at(-1).id; go(p, { op: "graphic.update", id, dx: 0.1, dy: -0.2, scale: 0.5 }); const g = R(p).graphics.find((x) => x.id === id); assert.deepEqual([g.dx, g.dy, g.scale], [0.1, -0.2, 0.5]);
+  for (const o of [{ scale: 0 }, { scale: 50 }, { dx: 9 }, { dy: "x" }]) assert.throws(() => go(p, { op: "graphic.update", id, ...o }));
+  go(p, { op: "caption.on", preset: "clean" }, { op: "caption.style", x: 0.3, y: 0.4 }, { op: "caption.on", preset: "neon" }); assert.deepEqual([p.captions.style.x, p.captions.style.y], [0.3, 0.4]); assert.throws(() => go(p, { op: "caption.style", x: 4 }));
+});

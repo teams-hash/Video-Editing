@@ -26,6 +26,10 @@ irm https://raw.githubusercontent.com/teams-hash/Video-Editing/main/installers/w
 curl -fsSL https://raw.githubusercontent.com/teams-hash/Video-Editing/main/installers/macos/install.sh | bash
 ```
 
+**Or let Claude do it.** Paste this into Claude Code (the **Code** tab of the desktop app, or the terminal):
+
+> Install the video editor from https://github.com/teams-hash/Video-Editing on this computer. Read docs/INSTALL.md in that repository first, then run the one-line installer for my system and wait until it says "Ready". Then run `video-editor doctor`, fix anything it reports with `video-editor doctor --fix`, and tell me in plain words whether everything works. Do not change anything else on my computer.
+
 Then start a **new** Claude Code session (desktop app or terminal) and type `/video-editor`.
 
 The full guide, with what to do on a fresh Claude account, is in [docs/INSTALL.md](docs/INSTALL.md). What has been tested, and where, is in [docs/TESTING.md](docs/TESTING.md).
@@ -75,6 +79,18 @@ When Claude is done, open **Customize** in the panel. Everything you do there is
 - **Move and trim** by dragging. Items snap to cuts, other items and the playhead. Hold Alt to place freely. Drag a clip along the VID row to change the order.
 - **Captions:** click one to open its words. × removes a word, typing corrects it, and a crossed-out word goes back with a click. The voice does not change.
 - **Keys:** Delete removes, S splits, + and − zoom, Space plays, Ctrl+Z undoes.
+
+### On the picture
+
+![A text card selected on the picture](docs/images/on-picture.png)
+
+Pause, then click a text card, a caption or a photo in the preview.
+
+- **Move:** drag it anywhere. It settles on the middle lines; hold Alt to place it freely.
+- **Resize:** pull any yellow corner.
+- **Double-click** a caption for its words, or anything else for its settings. Delete removes it, Ctrl+Z undoes.
+
+Moving or resizing a caption changes all captions in the video, so they stay consistent. *Back to its own place* in a card's settings resets it.
 
 ### Captions
 

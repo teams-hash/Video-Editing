@@ -43,7 +43,7 @@ export function toAss(tl, style, font, t0, t1, fonts = {}) {
           return `{\\1c${col(c)}\\alpha&H${al}&}${esc(x.text)}`;
         }).join(" ");
         const pop = style.pop && k === 0 && a === g.start && a >= t0 ? "\\fscx88\\fscy88\\t(0,90,\\fscx100\\fscy100)" : "";
-        ev.push(`Dialogue: 0,${cs(a - t0)},${cs(b - t0)},C,,0,0,0,,{\\an5\\pos(${(W / 2).toFixed(1)},${y.toFixed(1)})${pop}}${txt}`);
+        ev.push(`Dialogue: 0,${cs(a - t0)},${cs(b - t0)},C,,0,0,0,,{\\an5\\pos(${((style.x ?? 0.5) * W).toFixed(1)},${y.toFixed(1)})${pop}}${txt}`);
       });
     });
   }

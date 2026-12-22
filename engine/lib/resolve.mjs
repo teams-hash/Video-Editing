@@ -80,7 +80,9 @@ export function textWidth(font, text, size) {
 }
 
 // Extra caption settings. A style that uses none of them is drawn exactly as before.
-export const CAPTION_EXTRAS = { box: "", boxColor: "#FF3B30", boxOpacity: 1, glow: 0, glowColor: "#00E5FF", grow: 1, spacing: 0, keyFont: "", keyScale: 1, autoKey: false, move: "" };
+export const CAPTION_EXTRAS = { box: "", boxColor: "#FF3B30", boxOpacity: 1, glow: 0, glowColor: "#00E5FF", grow: 1, spacing: 0, keyFont: "", keyScale: 1, autoKey: false, move: "", x: null };
+// Where a person or Claude put a text card: dx and dy are parts of the frame, scale is around the card's own spot.
+export const placeCss = (g, W, H) => (g.dx || g.dy || (g.scale ?? 1) !== 1 ? `translate(${+((g.dx || 0) * W).toFixed(2)}px,${+((g.dy || 0) * H).toFixed(2)}px) scale(${g.scale ?? 1})` : "none");
 export const richCaption = (st) => !!(st.box || st.glow > 0 || (st.grow || 1) !== 1 || st.spacing || st.keyFont || (st.keyScale || 1) !== 1 || st.move);
 const wordFont = (w, st, fonts) => { const k = w.emph && st.keyFont && fonts?.[st.keyFont] ? st.keyFont : st.font; return { name: k, font: fonts?.[k], size: st.size * (w.emph ? st.keyScale || 1 : 1) }; };
 const wordWidth = (w, st, fonts) => { const f = wordFont(w, st, fonts); return textWidth(f.font, w.text, f.size) + (st.spacing || 0) * [...w.text].length; };
@@ -91,7 +93,7 @@ export function captionDraw(g, st, fonts, canvas, t) {
   const { w: W, h: H, fps } = canvas, q = (x) => Math.round(x * fps) / fps, S = st.size, base0 = fonts?.[st.font], cap = (base0?.cap || 0.7) * S, up = S * (st.box ? 0.24 : 0), down = st.box ? S * (st.uppercase ? 0.24 : 0.32) : 0, line = st.box ? cap + up + down + S * 0.1 : S * 1.14;
   let on = 0; g.words.forEach((w, i) => { if (i && t >= q(w.t0) - EPS) on = i; });
   const since = t - g.start, k = clamp(since / 0.14, 0, 1), ease = 1 - (1 - k) ** 2, pop = st.pop ? 0.88 + 0.12 * clamp(since / 0.09, 0, 1) : 1, dy = st.move === "rise" ? (1 - ease) * S * 0.5 : 0, all = st.move === "rise" || st.move === "fade" ? ease : 1, zoom = st.move === "zoom" ? 1.35 - 0.35 * ease : 1;
-  const words = [], boxes = [], gap = wordGap(st, fonts), cy = (g.y ?? st.y) * H, cx = W / 2;
+  const words = [], boxes = [], gap = wordGap(st, fonts), cy = (g.y ?? st.y) * H, cx = (st.x ?? 0.5) * W;
   g.lines.forEach((l, li) => {
     const base = cy + (li - (g.lines.length - 1) / 2) * line + cap / 2, ws = l.map((w) => wordWidth(w, st, fonts)), total = ws.reduce((a, b) => a + b, 0) + gap * (l.length - 1); let x = cx - total / 2;
     if (st.box === "line") boxes.push({ x: x - S * 0.32, y: base - cap - up, w: total + S * 0.64, h: cap + up + down, alpha: (st.boxOpacity ?? 1) * all });
@@ -169,8 +171,8 @@ export function captionGroups(project, words, fonts, hideWindows = [], splits = 
       if (width && width + space + ww > maxW) { lines.push([]); width = 0; }
       lines[lines.length - 1].push(w); width += (width ? space : 0) + ww;
     }
-    // In split screen the caption sits on the seam, off the speaker's face.
-    const y = splits.some(([a, b]) => Math.min(b, end) - Math.max(a, start) > (end - start) / 2) ? 0.5 : st.y;
+    // In split screen the caption sits on the seam, off the speaker's face, unless someone placed the captions themselves.
+    const y = st.x == null && splits.some(([a, b]) => Math.min(b, end) - Math.max(a, start) > (end - start) / 2) ? 0.5 : st.y;
     let n = 0;
     lines.forEach((l) => l.forEach((w) => { w.n = n++; }));
     return { id: `cap-${x.words[0].src}-${x.words[0].i}-${x.words[0].clip}`, start, end, lines, words: x.words, y };
@@ -215,7 +217,7 @@ export function brollRect(b, src, W, H) {
     return { x: Math.round((b.x ?? 0.5) * W - w / 2), y: Math.round((b.y ?? 0.3) * H - h / 2), w, h };
   }
   if (b.mode === "pip") {
-    const w = 2 * Math.round((W * (W > H ? 0.3 : 0.46)) / 2), h = 2 * Math.round((w * src.h) / src.w / 2);
+    const w = 2 * Math.round((W * clamp(b.w ?? (W > H ? 0.3 : 0.46), 0.05, 0.92)) / 2), h = 2 * Math.round((w * src.h) / src.w / 2);
     return { x: Math.round(clamp((b.x ?? 0.74) * W - w / 2, W * 0.04, W * 0.96 - w)), y: Math.round(clamp((b.y ?? 0.22) * H - h / 2, H * 0.04, H * 0.96 - h)), w, h };
   }
   return { x: 0, y: 0, w: W, h: H };

@@ -79,7 +79,7 @@ Write the operations of one plan step to a JSON file and run `ve apply <file>`. 
 | Photo or clip floating on the picture | `broll.add {src,word,dur,mode:"overlay",x,y,w,rotate,frame:"polaroid",anim:"pop"}` (x, y = centre, all 0 to 1) |
 | Effects | `effect.add {type,word,dur,amount}`, or `{type,whole:true}` for a look; `ve library effects` |
 | Brand Nat styles | `style.apply {code:"H10",word}`; `ve library styles` |
-| Animated graphics | `graphic.add {template,params,word,dur}`; `ve library templates` |
+| Animated graphics | `graphic.add {template,params,word,dur}`; `graphic.update {id,dx,dy,scale}` moves it by a part of the frame and resizes it; `ve library templates` |
 | Sound | `voice.set {preset}` · `music.add {file,gain,duck}` · `sfx.add {file,word,gain}`; `ve library sfx`, `ve library music` |
 
 Place things by `word`, not by seconds: they stay on that word when you cut earlier footage. `ve status` shows clips, times and warnings about anything that lost its place.
@@ -96,7 +96,7 @@ Every command prints `NOTE FROM THE USER` when they typed something in the panel
 
 ## After you are done, it is theirs
 
-When you hand over an edit, tell the person they can open **Customize** in the panel to add b-roll, photos, text, effects, sounds, music and styles, drag things on the timeline or the picture, zoom the timeline, click a caption to remove or correct its words, and press Export. They may do this while you work or days later. So always run `ve status` before you touch a project again, build on what they changed, and never redo or remove something they added unless they ask. A note such as "Please build Brand Nat style C9 here" comes from the Ask Claude button.
+When you hand over an edit, tell the person they can open **Customize** in the panel to add b-roll, photos, text, effects, sounds, music and styles, drag and resize cards, captions and photos on the picture, drag things on the timeline, zoom the timeline, click a caption to remove or correct its words, and press Export. They may do this while you work or days later. So always run `ve status` before you touch a project again, build on what they changed, and never redo or remove something they added unless they ask. A note such as "Please build Brand Nat style C9 here" comes from the Ask Claude button.
 
 ## Revisions
 
